@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Opt-Out Dashboard (Recommended)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/app.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "CLI: status",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/optout.py",
+      "args": ["status"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "CLI: confirm email links (me)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/optout.py",
+      "args": ["confirm", "--person", "me"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

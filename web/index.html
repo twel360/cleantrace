@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CleanTrace — Local Data Broker Opt-Out Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🛡️</div>
+        <div>
+          <h1>CleanTrace</h1>
+          <span class="badge-local">100% Local · Normal Browser</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="person-picker">
+          <label for="personSelect" class="sr-only">Active Profile</label>
+          <select id="personSelect" title="Switch person"></select>
+          <button id="editPersonBtn" class="btn btn-ghost btn-sm" title="Edit active profile">Edit</button>
+          <button id="addPersonBtn" class="btn btn-ghost btn-sm" title="Add another person">+ Person</button>
+        </div>
+
+        <button id="bookmarkletModalBtn" class="btn btn-secondary btn-sm">⚡ Auto-Fill Tool</button>
+        <button id="addBrokerBtn" class="btn btn-secondary btn-sm">+ Add Site</button>
+        <a href="/api/export" class="btn btn-ghost btn-sm" title="Download tracker.csv">Export CSV</a>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Empty Setup State (shown if no people in people.yaml) -->
+      <section id="setupBanner" class="card setup-banner hidden">
+        <h2>Welcome! Set up your profile first</h2>
+        <p>Your details stay strictly on this computer in <code>people.yaml</code> and are used to build search links, 1-click copy chips, and your browser auto-fill button.</p>
+        <button id="setupAddPersonBtn" class="btn btn-primary">Create My Profile</button>
+      </section>
+
+      <!-- Dashboard View -->
+      <section id="dashboardView">
+        <!-- Progress & Stats -->
+        <div class="card summary-card">
+          <div class="summary-top">
+            <div>
+              <h2 id="summaryHeading">Your Opt-Out Progress</h2>
+              <p id="summarySub" class="muted">Loading...</p>
+            </div>
+            <div class="summary-actions">
+              <button id="startSessionBtn" class="btn btn-primary btn-lg">▶ Start Guided Session</button>
+            </div>
+          </div>
+
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div class="stat-grid" id="statGrid">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="toolbar">
+          <div class="search-wrap">
+            <input id="searchInput" type="search" placeholder="Search data brokers..." autocomplete="off" />
+          </div>
+
+          <div class="pill-group" id="priorityPills" role="group" aria-label="Filter by priority">
+            <button class="pill active" data-priority="all">All Priorities</button>
+            <button class="pill" data-priority="1">P1 Crucial</button>
+            <button class="pill" data-priority="2">P2 High</button>
+            <button class="pill" data-priority="3">P3 More</button>
+          </div>
+
+          <select id="statusFilter" aria-label="Filter by status">
+            <option value="all">All Statuses</option>
+            <option value="todo">To Do (Pending / Skipped)</option>
+            <option value="awaiting_email">Awaiting Email Link</option>
+            <option value="submitted">Submitted</option>
+            <option value="not_found">Not Listed</option>
+            <option value="manual">Manual Follow-up</option>
+            <option value="recheck">Due for 90-Day Recheck</option>
+          </select>
+        </div>
+
+        <!-- Broker List -->
+        <div id="brokerList" class="broker-list">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- Focused Walkthrough View -->
+      <section id="focusView" class="hidden">
+        <div class="focus-nav">
+          <button id="backToListBtn" class="btn btn-ghost">← Back to All Sites</button>
+          <div class="focus-counter" id="focusCounter">Site 1 of 1</div>
+          <div class="focus-step-btns">
+            <button id="prevBrokerBtn" class="btn btn-ghost btn-sm">← Prev</button>
+            <button id="nextBrokerBtn" class="btn btn-ghost btn-sm">Next →</button>
+          </div>
+        </div>
+
+        <div class="focus-layout">
+          <!-- Left: Broker Instructions & Actions -->
+          <div class="card focus-main">
+            <div class="focus-header">
+              <div>
+                <div class="focus-badges" id="focusBadges"></div>
+                <h2 id="focusName">Broker Name</h2>
+              </div>
+              <button id="focusEditBrokerBtn" class="btn btn-ghost btn-sm">✎ Edit URL / Info</button>
+            </div>
+
+            <div id="focusNotes" class="callout"></div>
+            <div id="focusAliases" class="callout callout-subtle hidden"></div>
+
+            <!-- Step 1: Open in normal browser -->
+            <div class="step-block">
+              <div class="step-label">
+                <span class="step-num">1</span>
+                <span>Open the site in a normal browser tab</span>
+              </div>
+              <div class="open-actions" id="focusOpenButtons"></div>
+              <p class="hint">
+                Opens in your normal browser so sites won't block you with bot checks.
+                Solve any CAPTCHA and submit the form on their page.
+              </p>
+            </div>
+
+            <!-- Step 2: Optional Profile URL -->
+            <div class="step-block">
+              <div class="step-label">
+                <span class="step-num">2</span>
+                <span>Save your listing URL (optional, helpful for 90-day rechecks)</span>
+              </div>
+              <div class="input-row">
+                <input id="focusProfileUrl" type="url" placeholder="Paste your profile/record URL from the broker..." />
+                <button id="copyProfileUrlBtn" class="btn btn-ghost btn-sm" title="Copy saved URL">Copy</button>
+              </div>
+            </div>
+
+            <!-- Step 3: Record outcome -->
+            <div class="step-block">
+              <div class="step-label">
+                <span class="step-num">3</span>
+                <span>Save result &amp; move to next</span>
+              </div>
+
+              <div class="notes-row">
+                <input id="focusUserNotes" type="text" placeholder="Optional note (e.g. 'emailed support', 'used alias')..." />
+              </div>
+
+              <div class="outcome-grid" id="outcomeButtons">
+                <button class="outcome-btn outcome-submitted" data-status="submitted">
+                  <span class="outcome-icon">✓</span>
+                  <span class="outcome-text">Submitted</span>
+                </button>
+                <button class="outcome-btn outcome-email" data-status="awaiting_email">
+                  <span class="outcome-icon">✉️</span>
+                  <span class="outcome-text">Awaiting Email</span>
+                </button>
+                <button class="outcome-btn outcome-notfound" data-status="not_found">
+                  <span class="outcome-icon">○</span>
+                  <span class="outcome-text">Not Listed</span>
+                </button>
+                <button class="outcome-btn outcome-manual" data-status="manual">
+                  <span class="outcome-icon">✎</span>
+                  <span class="outcome-text">Manual</span>
+                </button>
+                <button class="outcome-btn outcome-skip" data-status="skipped">
+                  <span class="outcome-icon">⏭</span>
+                  <span class="outcome-text">Skip</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: One-Click Copy Panel & Bookmarklet -->
+          <aside class="card focus-sidebar">
+            <div class="sidebar-header">
+              <h3>Quick Copy Details</h3>
+              <span class="muted small">Click any chip to copy</span>
+            </div>
+            <div id="copyChips" class="copy-chips"></div>
+
+            <div class="sensitive-toggle-wrap">
+              <button id="toggleSensitiveBtn" class="btn btn-ghost btn-sm full-width">Show sensitive fields</button>
+            </div>
+            <div id="sensitiveChips" class="copy-chips hidden"></div>
+
+            <hr class="divider" />
+
+            <div class="bookmarklet-box">
+              <h4>⚡ One-Click Form Auto-Fill</h4>
+              <p class="muted small">Drag this button to your bookmarks bar once. Click it on any broker's form to fill your details automatically:</p>
+              <a id="sidebarBookmarklet" class="bookmarklet-pill" href="#" draggable="true">⚡ Fill Opt-Out</a>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add / Edit Person -->
+  <div id="personModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="personModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="personModalTitle">Profile Details</h3>
+        <button class="icon-close" data-close="personModal" aria-label="Close">✕</button>
+      </div>
+      <form id="personForm" class="modal-body">
+        <input type="hidden" id="pOrigId" />
+        <div class="form-grid">
+          <label>Profile ID <input id="pId" placeholder="e.g. me, wife" required /></label>
+          <label>Opt-Out Email * <input id="pEmail" type="email" placeholder="dedicated.optout@gmail.com" required /></label>
+          <label>First Name * <input id="pFirst" required /></label>
+          <label>Last Name * <input id="pLast" required /></label>
+          <label>Middle Name <input id="pMiddle" /></label>
+          <label>City <input id="pCity" /></label>
+          <label>State (2-letter) <input id="pState" maxlength="2" placeholder="OR" /></label>
+          <label>ZIP Code <input id="pZip" /></label>
+          <label>Phone (optional) <input id="pPhone" placeholder="503-555-0100" /></label>
+          <label>Birth Date (optional) <input id="pDob" type="date" /></label>
+          <label class="span-2">Street Address (optional) <input id="pAddress" placeholder="Only used on sites that require it" /></label>
+          <label class="span-2">Other / Maiden Names (comma-separated) <input id="pOtherNames" placeholder="Jane Maiden, J. Doe" /></label>
+          <label class="span-2">Past Cities (semicolon-separated) <input id="pPastCities" placeholder="Eugene, OR; Seattle, WA" /></label>
+        </div>
+        <p class="hint">Tip: Use a dedicated email or alias per person so brokers don't spam your main inbox.</p>
+        <div class="modal-footer">
+          <button type="button" id="deletePersonBtn" class="btn btn-danger-ghost hidden">Delete</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" data-close="personModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Broker -->
+  <div id="brokerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="brokerModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="brokerModalTitle">Edit Data Broker</h3>
+        <button class="icon-close" data-close="brokerModal" aria-label="Close">✕</button>
+      </div>
+      <form id="brokerForm" class="modal-body">
+        <input type="hidden" id="bOrigId" />
+        <div class="form-grid">
+          <label>Site Name * <input id="bName" placeholder="e.g. Spokeo" required /></label>
+          <label>Priority
+            <select id="bPriority">
+              <option value="1">P1 — Crucial</option>
+              <option value="2">P2 — High</option>
+              <option value="3">P3 — Additional</option>
+            </select>
+          </label>
+          <label class="span-2">Opt-Out URL <input id="bOptoutUrl" type="url" placeholder="https://example.com/opt-out" /></label>
+          <label class="span-2">Opt-Out Email (optional) <input id="bOptoutEmail" type="email" placeholder="privacy@example.com" /></label>
+          <label class="span-2">Search URL (optional) <input id="bSearchUrl" type="url" placeholder="https://example.com/" /></label>
+          <label class="span-2">Smart Search URL Template (optional)
+            <input id="bSearchTemplate" placeholder="https://site.com/name/{First}-{Last}/{City}-{ST}" />
+          </label>
+          <label class="checkbox-row"><input id="bEmailConfirm" type="checkbox" /> Requires email confirmation link</label>
+          <label class="checkbox-row"><input id="bPhoneCall" type="checkbox" /> Requires automated phone call</label>
+          <label class="span-2">Notes / Instructions
+            <textarea id="bNotes" rows="3" placeholder="Any quirks or step-by-step reminders..."></textarea>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="deleteBrokerBtn" class="btn btn-danger-ghost hidden">Delete Site</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" data-close="brokerModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Site</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Auto-Fill Guide (Extension + Bookmarklet) -->
+  <div id="bookmarkletModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>⚡ Auto-Fill Tools (Normal Browser)</h3>
+        <button class="icon-close" data-close="bookmarkletModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <h4>Option A: Local Chrome / Edge Extension (Most Automatic)</h4>
+        <p class="muted small">Automatically fills broker opt-out forms the moment they load — stays synced when you switch people in this dashboard.</p>
+        <ol class="steps-ol">
+          <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) in a new tab.</li>
+          <li>Turn on <strong>Developer mode</strong> (top right).</li>
+          <li>Click <strong>Load unpacked</strong> and select the <code>extension</code> folder inside this project.</li>
+        </ol>
+        <hr class="divider" />
+        <h4>Option B: Zero-Install Bookmarklet</h4>
+        <p class="muted small">Show your Bookmarks Bar (<code>Ctrl+Shift+B</code>), drag this button onto it, and click it on any opt-out form:</p>
+        <div class="bookmarklet-stage">
+          <a id="modalBookmarklet" class="bookmarklet-pill bookmarklet-lg" href="#" draggable="true">⚡ Fill Opt-Out</a>
+        </div>
+        <p class="hint">Both options run in your normal browser (no bot-block loops), only fill empty visible fields, and never click submit.</p>
+      </div>
+      <div class="modal-footer">
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-primary" data-close="bookmarkletModal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

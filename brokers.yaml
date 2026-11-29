@@ -1,0 +1,412 @@
+# Verified Data Broker Opt-Out List
+#
+# Curated for high impact and working opt-out URLs.
+# You can edit any broker or add new ones directly from the Web UI,
+# or edit this file directly.
+#
+# Fields:
+#   id               short unique name (used in tracker.csv)
+#   name             display name
+#   priority         1 = crucial, 2 = high priority, 3 = additional
+#   search_url       page to search for your listing (optional)
+#   search_template  URL built from your name/city (optional, overrides search_url).
+#                    Placeholders: {first} {last} {First} {Last} {city} {City}
+#                    {st} {ST} {State} {q_name} {q_city}
+#   optout_url       direct opt-out / removal form
+#   email_confirm    true if the broker emails you a confirmation link
+#   phone_call       true if they verify by an automated phone call
+#   extra_fields     sensitive fields shown/filled only for this site:
+#                    phone, address, birth_date, middle_name, age
+#   notes            step-by-step tips and quirks
+
+brokers:
+
+  # ------------------------------------------------------------------ Priority 1 (Crucial)
+  - id: donotcall_registry
+    name: National Do Not Call Registry
+    priority: 1
+    optout_url: https://www.donotcall.gov/register.html
+    email_confirm: true
+    extra_fields: [phone]
+    notes: >
+      High impact for spam calls. Register your phone number(s) on the official
+      FTC registry (takes 1 minute) and click the confirmation email. Never
+      expires.
+
+  - id: optoutprescreen
+    name: OptOutPrescreen (Credit Bureaus)
+    priority: 1
+    optout_url: https://www.optoutprescreen.com/
+    extra_fields: [address, birth_date]
+    notes: >
+      Official Equifax/Experian/TransUnion/Innovis opt-out. Stops pre-approved
+      credit card & insurance junk mail and associated telemarketing lists for
+      5 years (or permanently by mail).
+
+  - id: google_results_about_you
+    name: Google "Results about you"
+    priority: 1
+    optout_url: https://myactivity.google.com/results-about-you
+    notes: >
+      High impact. Sign in to Google to monitor and request removal of search
+      results showing your phone, home address, or email. Google keeps watching
+      for new results automatically.
+
+  - id: beenverified_people
+    name: BeenVerified (People Search)
+    priority: 1
+    optout_url: https://www.beenverified.com/f/optout/search
+    email_confirm: true
+    notes: >
+      Search for yourself right on the opt-out page, click "Proceed to Opt Out",
+      enter your email, solve the CAPTCHA, and click the verification link they
+      email you. Also covers PeopleLooker and PeopleSmart. Only one opt-out per
+      email address.
+
+  - id: intelius
+    name: Intelius / PeopleConnect
+    priority: 1
+    search_url: https://www.intelius.com/
+    optout_url: https://suppression.peopleconnect.us/
+    email_confirm: true
+    notes: >
+      One suppression covers the entire PeopleConnect network: Intelius,
+      Instant Checkmate, TruthFinder, US Search, ZabaSearch, Classmates,
+      AnyWho, and PublicRecords. Enter your email, verify it, then select
+      your record to suppress.
+
+  - id: whitepages
+    name: Whitepages
+    priority: 1
+    search_template: https://www.whitepages.com/name/{First}-{Last}/{City}-{ST}
+    search_url: https://www.whitepages.com/
+    optout_url: https://www.whitepages.com/suppression-requests
+    phone_call: true
+    extra_fields: [phone]
+    notes: >
+      Open your listing on Whitepages and copy its exact URL into the
+      suppression wizard. Whitepages verifies with an automated phone call
+      where you enter the code shown on screen. Also covers 411.com.
+
+  - id: spokeo
+    name: Spokeo
+    priority: 1
+    search_template: https://www.spokeo.com/{First}-{Last}/{State}/{City}
+    search_url: https://www.spokeo.com/search
+    optout_url: https://www.spokeo.com/optout
+    email_confirm: true
+    notes: >
+      Find your profile and copy its direct URL. Paste the URL and your email
+      into the opt-out form, solve the CAPTCHA, and click the confirmation link
+      in your inbox. Also covers FreePeopleDirectory.
+
+  - id: fastpeoplesearch
+    name: FastPeopleSearch
+    priority: 1
+    search_template: https://www.fastpeoplesearch.com/name/{first}-{last}_{city}-{st}
+    search_url: https://www.fastpeoplesearch.com/
+    optout_url: https://www.fastpeoplesearch.com/optout
+    email_confirm: true
+    notes: >
+      Enter your email and solve the CAPTCHA on the opt-out page, then search
+      for your listing, click "View Free Details", and click "Remove My Record".
+      Finish by clicking the confirmation email.
+
+  - id: truepeoplesearch
+    name: TruePeopleSearch
+    priority: 1
+    optout_url: https://www.truepeoplesearch.com/removal
+    email_confirm: true
+    notes: >
+      Enter your email on the removal page and solve the CAPTCHA. Open the
+      verification link they email you, search for your record, open it, and
+      click "Remove This Record" near the bottom.
+
+  - id: radaris
+    name: Radaris
+    priority: 1
+    search_url: https://radaris.com/
+    optout_url: https://radaris.com/control/optout
+    email_confirm: true
+    notes: >
+      Search for your profile, copy its exact URL, and submit it on the
+      privacy control / opt-out page. Click the verification link sent to your
+      email.
+
+  - id: peoplefinders
+    name: PeopleFinders
+    priority: 1
+    search_url: https://www.peoplefinders.com/
+    optout_url: https://www.peoplefinders.com/opt-out
+    email_confirm: true
+    notes: >
+      Find your listing and copy its URL, then submit it on the opt-out page.
+      Also suppresses your listing on sister sites like PrivateEye.
+
+  - id: lexisnexis
+    name: LexisNexis
+    priority: 1
+    optout_url: https://optout.lexisnexis.com/
+    email_confirm: true
+    extra_fields: [address, birth_date]
+    notes: >
+      Major upstream data aggregator that feeds many smaller brokers. Follow
+      the online opt-out wizard (they may email a confirmation or mail a PIN).
+
+  - id: nuwber
+    name: Nuwber
+    priority: 1
+    search_url: https://nuwber.com/
+    optout_url: https://nuwber.com/removal/link
+    optout_email: support@nuwber.com
+    email_confirm: true
+    notes: >
+      Filter by state to find your person page and copy its URL. Ignore
+      "full report" paywall buttons. Paste the link on the removal page and
+      confirm via email (or email support@nuwber.com if the form rejects it).
+
+  - id: smartbackgroundchecks
+    name: SmartBackgroundChecks
+    priority: 1
+    search_url: https://www.smartbackgroundchecks.com/
+    optout_url: https://www.smartbackgroundchecks.com/optout
+    email_confirm: true
+    notes: >
+      Enter your email and accept terms on the opt-out page, then search for
+      your listing and click "Request My Record To Be Removed".
+
+  - id: thatsthem
+    name: That's Them
+    priority: 1
+    search_template: https://thatsthem.com/name/{First}-{Last}/{City}-{ST}
+    search_url: https://thatsthem.com/
+    optout_url: https://thatsthem.com/optout
+    notes: >
+      Fill out the opt-out form directly. Ignore the Spokeo upsell banner.
+
+  - id: clustrmaps
+    name: ClustrMaps
+    priority: 1
+    search_url: https://clustrmaps.com/
+    optout_url: https://clustrmaps.com/blur
+    email_confirm: true
+    notes: >
+      Search for your name or address on ClustrMaps, copy your profile URL,
+      and submit it on the /blur opt-out page.
+
+  - id: mylife
+    name: MyLife
+    priority: 1
+    search_url: https://www.mylife.com/
+    optout_url: https://www.mylife.com/ccpa/index.pubview
+    optout_email: removalrequests@mylife.com
+    notes: >
+      Do NOT create an account or upload an ID. Submit the CCPA opt-out form
+      directly, or use the "Draft Removal Email" button to email
+      removalrequests@mylife.com with your name and profile URL.
+
+  # ------------------------------------------------------------------ Priority 2 (High)
+  - id: checkpeople
+    name: CheckPeople
+    priority: 2
+    search_url: https://checkpeople.com/privacy-rights
+    optout_url: https://checkpeople.com/opt-out
+    extra_fields: [birth_date, middle_name]
+    notes: >
+      Enter your details on the opt-out page (asks for birthdate and full legal
+      name). You can check if they have your data first via Privacy Rights.
+
+  - id: familytreenow
+    name: FamilyTreeNow
+    priority: 2
+    optout_url: https://www.familytreenow.com/optout
+    notes: >
+      Begin opt-out right on the page, solve the CAPTCHA, search for your
+      record, and click "Opt Out This Record".
+
+  - id: usphonebook
+    name: USPhoneBook
+    priority: 2
+    search_url: https://www.usphonebook.com/
+    optout_url: https://www.usphonebook.com/opt-out
+    optout_email: support+optout@usphonebook.com
+    email_confirm: true
+    extra_fields: [phone]
+    notes: >
+      Look up your phone number or name on the opt-out page and confirm via
+      email. If the form hangs, use "Draft Removal Email" to email
+      support+optout@usphonebook.com.
+
+  - id: cyberbackgroundchecks
+    name: Cyber Background Checks
+    priority: 2
+    search_url: https://www.cyberbackgroundchecks.com/
+    optout_url: https://www.cyberbackgroundchecks.com/removal
+    email_confirm: true
+    notes: >
+      Search for your listing, copy the profile URL, and submit it on the
+      removal page. Confirm via email.
+
+  - id: acxiom
+    name: Acxiom
+    priority: 2
+    optout_url: https://isapps.acxiom.com/optout/optout.aspx
+    email_confirm: true
+    extra_fields: [address]
+    notes: >
+      Major marketing data broker. You cannot browse listings, so submit the
+      opt-out form directly and click the email confirmation link.
+
+  - id: peoplesearchnow
+    name: PeopleSearchNow
+    priority: 2
+    search_url: https://www.peoplesearchnow.com/
+    optout_url: https://www.peoplesearchnow.com/opt-out
+    email_confirm: true
+    notes: >
+      Enter your email, solve the CAPTCHA, search for your record, and request
+      removal.
+
+  - id: searchpeoplefree
+    name: SearchPeopleFree
+    priority: 2
+    search_url: https://www.searchpeoplefree.com/
+    optout_url: https://www.searchpeoplefree.com/opt-out
+    email_confirm: true
+    notes: >
+      Try searching by name, phone, and address. Submit removal on the opt-out
+      page and confirm via email.
+
+  - id: usapeoplesearch
+    name: USA People Search
+    priority: 2
+    search_url: https://www.usa-people-search.com/
+    optout_url: https://www.usa-people-search.com/manage
+    email_confirm: true
+    notes: >
+      Use the /manage page to search for your listing and request removal.
+
+  - id: beenverified_property
+    name: BeenVerified (Property Search)
+    priority: 2
+    optout_url: https://www.beenverified.com/f/optout/address-search
+    email_confirm: true
+    extra_fields: [address]
+    notes: >
+      Same one-opt-out-per-email limit as BeenVerified People Search. If it
+      rejects your email because you already used it, use an email alias
+      (e.g. you+bv2@gmail.com) or email BeenVerified support.
+
+  # ------------------------------------------------------------------ Priority 3 (Additional)
+  - id: infotracer
+    name: InfoTracer
+    priority: 3
+    search_url: https://www.infotracer.com/
+    optout_url: https://infotracer.com/optout
+    email_confirm: true
+    notes: >
+      Search for your listing on the opt-out page and confirm removal via email.
+
+  - id: privateeye
+    name: PrivateEye
+    priority: 3
+    search_url: https://www.privateeye.com/
+    optout_url: https://www.privateeye.com/static/view/optout
+    email_confirm: true
+    notes: >
+      Owned by PeopleFinders — completing PeopleFinders usually covers this too,
+      or submit directly here.
+
+  - id: searchquarry
+    name: SearchQuarry
+    priority: 3
+    search_url: https://www.searchquarry.com/
+    optout_url: https://members.searchquarry.com/removeMyData/
+    email_confirm: true
+    notes: >
+      If the direct link redirects, scroll to the footer on searchquarry.com
+      and click "Exercise My Privacy Rights".
+
+  - id: socialcatfish
+    name: Social Catfish
+    priority: 3
+    search_url: https://socialcatfish.com/
+    optout_url: https://socialcatfish.com/opt-out/
+    email_confirm: true
+    notes: >
+      Submit only the info they actually show about you on the opt-out page and
+      verify via email.
+
+  - id: peoplebyname
+    name: PeopleByName
+    priority: 3
+    search_url: https://www.peoplebyname.com/
+    optout_url: https://www.peoplebyname.com/remove.php
+    notes: >
+      Search for your record first, then submit its details on remove.php. Each
+      record needs its own removal.
+
+  - id: propertyrecs
+    name: PropertyRecs
+    priority: 3
+    optout_url: https://dashboard.propertyrecs.com/opt-out
+    notes: >
+      Search by name and state directly on the opt-out page.
+
+  - id: unmask
+    name: UnMask
+    priority: 3
+    search_url: https://unmask.com/
+    optout_url: https://unmask.com/opt-out/
+    email_confirm: true
+    notes: >
+      Find your record, submit on the opt-out page, and confirm via email.
+
+  - id: veripages
+    name: Veripages
+    priority: 3
+    search_url: https://veripages.com/
+    optout_url: https://veripages.com/inner/control-privacy
+    email_confirm: true
+    notes: >
+      Search for your profile and submit the removal request on the privacy
+      control page.
+
+  - id: voterrecords
+    name: VoterRecords
+    priority: 3
+    search_url: https://voterrecords.com/
+    email_confirm: true
+    notes: >
+      No separate opt-out page. Search for your record, open it, scroll to the
+      bottom, and click "Record Opt-Out".
+
+  - id: zoominfo
+    name: ZoomInfo
+    priority: 3
+    optout_url: https://www.zoominfo.com/privacy-center/update/remove
+    email_confirm: true
+    notes: >
+      Mostly business/work contacts. Enter your email; they send a verification
+      code if they have a profile for you.
+
+  - id: ancestry
+    name: Ancestry.com
+    priority: 3
+    search_url: https://www.ancestry.com/
+    optout_url: https://support.ancestry.com/s/reportissue?language=en_US
+    optout_email: privacy@ancestry.com
+    notes: >
+      Requires a free account to search records, or use "Draft Removal Email"
+      to email privacy@ancestry.com with links to records you want removed.
+      Often easiest to mark "Manual".
+
+  - id: familysearch
+    name: FamilySearch
+    priority: 3
+    search_url: https://www.familysearch.org/search/
+    optout_url: https://submit-irm.trustarc.com/services/validation/b8d6e704-e5b1-42a0-9f86-bbdec35939a1
+    email_confirm: true
+    notes: >
+      Requires a free account to search historical records. Copy record URLs
+      into the TrustArc opt-out form.

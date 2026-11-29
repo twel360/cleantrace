@@ -1,0 +1,14 @@
+# Personal data — NEVER commit
+people.yaml
+tracker.csv
+*.tmp
+*.bak
+.browser-profiles/
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db

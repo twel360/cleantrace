@@ -1,0 +1,42 @@
+# Copy this file to people.yaml and fill it in. people.yaml stays on your
+# computer and is never uploaded anywhere by the script.
+#
+# Required: id, first_name, last_name, email.
+#
+# Use a dedicated opt-out email for each person (a new Gmail/Outlook address
+# or an alias). Brokers will email confirmation links there, and BeenVerified
+# allows only one opt-out per email address.
+#
+# The sensitive fields (phone, address, birth_date, middle_name) are only
+# filled on brokers that list them in extra_fields in brokers.yaml, such as
+# Whitepages (phone) or CheckPeople (birth date). Leave any of them blank to
+# always type them yourself.
+
+people:
+  - id: me
+    first_name: Jordan
+    last_name: Example
+    middle_name: ""
+    email: jordan.optout@example.com
+    city: Springfield
+    state: OR            # 2-letter code
+    zip: ""
+    phone: ""            # e.g. 503-555-0100
+    address: ""          # street address, only used where a site needs it
+    birth_date: ""       # YYYY-MM-DD
+    other_names: []      # e.g. ["Jordy Example"]
+    past_cities: []      # e.g. ["Eugene, OR"]
+
+  - id: wife
+    first_name: Sam
+    last_name: Example
+    middle_name: ""
+    email: sam.optout@example.com
+    city: Springfield
+    state: OR
+    zip: ""
+    phone: ""
+    address: ""
+    birth_date: ""
+    other_names: []      # maiden name goes here
+    past_cities: []

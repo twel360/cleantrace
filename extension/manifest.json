@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "CleanTrace Auto-Fill (Local)",
+  "version": "1.0.0",
+  "description": "Automatically fills data broker opt-out forms using your local CleanTrace Dashboard. Never submits forms or touches CAPTCHAs.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Data Opt-Out Auto-Fill"
+  }
+}
