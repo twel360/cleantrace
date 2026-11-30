@@ -275,6 +275,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                             parts = host.lower().split(".")
                             if len(parts) >= 2:
                                 domains.add(".".join(parts[-2:]))
+            dob = chosen.get("birth_date", "")
+            dob_parts = dob.split("-") if len(dob.split("-")) == 3 else ["", "", ""]
             profile = {
                 "id": chosen["id"],
                 "first_name": chosen.get("first_name", ""),
@@ -287,6 +289,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 "state_full": STATES.get(st, ""),
                 "city_state": f"{chosen.get('city', '')}, {st}" if chosen.get("city") and st else "",
                 "zip": chosen.get("zip", ""),
+                "birth_date": dob,
+                "birth_year": dob_parts[0],
+                "birth_month": str(int(dob_parts[1])) if dob_parts[1].isdigit() else "",
+                "birth_day": str(int(dob_parts[2])) if dob_parts[2].isdigit() else "",
             }
             self._send_json({"profile": profile, "domains": sorted(domains)})
             return
