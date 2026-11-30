@@ -317,11 +317,11 @@ brokers:
     name: PrivateEye
     priority: 3
     search_url: https://www.privateeye.com/
-    optout_url: https://www.privateeye.com/static/view/optout
+    optout_url: https://www.privateeye.com/removal
     email_confirm: true
     notes: >
-      Owned by PeopleFinders — completing PeopleFinders usually covers this too,
-      or submit directly here.
+      Owned by PeopleFinders — completing PeopleFinders usually removes you
+      here too (takes ~7 days), or submit directly at privateeye.com/removal.
 
   - id: searchquarry
     name: SearchQuarry
