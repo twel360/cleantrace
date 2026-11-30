@@ -305,10 +305,13 @@ brokers:
     name: InfoTracer
     priority: 3
     search_url: https://www.infotracer.com/
-    optout_url: https://infotracer.com/optout
+    optout_url: https://infotracer.com/do-not-sell-share-my-personal-information/
+    optout_email: privacy@infotracer.com
     email_confirm: true
     notes: >
-      Search for your listing on the opt-out page and confirm removal via email.
+      Use the "Do Not Sell or Share" form directly, or click "Copy Removal Email"
+      to email privacy@infotracer.com. Their TrustArc data deletion portal is also
+      linked from infotracer.com/optout/.
 
   - id: privateeye
     name: PrivateEye
