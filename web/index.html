@@ -30,6 +30,7 @@
         <button id="bookmarkletModalBtn" class="btn btn-secondary btn-sm">⚡ Auto-Fill Tool</button>
         <button id="addBrokerBtn" class="btn btn-secondary btn-sm">+ Add Site</button>
         <a href="/api/export" class="btn btn-ghost btn-sm" title="Download tracker.csv">Export CSV</a>
+        <button id="helpModalBtn" class="btn btn-ghost btn-sm" title="How CleanTrace works">? Help</button>
       </div>
     </header>
 
@@ -363,6 +364,59 @@
       <div class="modal-footer">
         <div class="spacer"></div>
         <button type="button" class="btn btn-primary" data-close="bookmarkletModal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Help / How It Works -->
+  <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="helpModalTitle">📘 How CleanTrace Works</h3>
+        <button class="icon-close" data-close="helpModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body help-body">
+        <h4>Recommended Workflow</h4>
+        <ol class="steps-ol">
+          <li><strong>Use a dedicated opt-out email:</strong> Put a separate free inbox (e.g. Proton Mail or an alias) in <strong>Edit Profile</strong> so brokers don't get your primary email.</li>
+          <li><strong>Find where you're exposed:</strong> Click <strong>🔍 Find Exposed Sites → ⚡ Run Auto-Scan &amp; Export CSV</strong>. CleanTrace searches your brokers, flags matches as <strong>⚠️ Exposed</strong> with their profile URLs, and saves <code>exposure_report.csv</code>.</li>
+          <li><strong>Opt out at your own pace:</strong> Click <strong>⚠️ Opt Out Exposed</strong> to work through only the sites that actually have your info. Progress saves after every site, so you can stop and resume over multiple days.</li>
+          <li><strong>Confirm email links:</strong> Keep your opt-out inbox open and click <strong>✓ Email Clicked</strong> on any <strong>Awaiting Email</strong> items once verified.</li>
+          <li><strong>Rescan in 2–3 weeks &amp; every 90 days:</strong> Run Auto-Scan again to verify removals and catch any sites that re-listed you.</li>
+        </ol>
+
+        <hr class="divider" />
+
+        <h4>How Auto-Scan Tracks Changes Over Time</h4>
+        <ul class="help-list">
+          <li><strong>⏳ 14-Day Grace Period:</strong> If you rescan within 14 days of submitting an opt-out, listings still de-indexing stay marked <em>Submitted</em> (logged as <code>still_processing</code>) instead of falsely re-flagging.</li>
+          <li><strong>🔁 Automatic Re-Listing Alerts:</strong> If a broker still shows you (or re-adds you) 14+ days later, Auto-Scan flips it back to <strong>⚠️ Exposed</strong> with a note so it returns to the top of your queue.</li>
+          <li><strong>📄 CSV History:</strong> Every scan updates <code>exposure_report.csv</code> (latest snapshot) and appends to <code>exposure_history.csv</code> (full timeline).</li>
+        </ul>
+
+        <hr class="divider" />
+
+        <h4>Status Badges</h4>
+        <div class="help-badges">
+          <div><span class="status-badge st-exposed">⚠️ Exposed</span> Confirmed listing found — prioritized at the top of your queue.</div>
+          <div><span class="status-badge st-awaiting_email">Awaiting Email</span> Form submitted; waiting for you to click their confirmation email.</div>
+          <div><span class="status-badge st-submitted">Submitted</span> Opt-out completed. Automatically flagged for a 90-day recheck.</div>
+          <div><span class="status-badge st-not_found">Not Listed</span> Checked and no record found.</div>
+          <div><span class="status-badge st-manual">Manual</span> Handled by support email, phone call, or needs manual follow-up.</div>
+        </div>
+
+        <hr class="divider" />
+
+        <h4>Quick Tips</h4>
+        <ul class="help-list">
+          <li><strong>Ignore upsell ads</strong> on broker opt-out pages (like BrandYourself, Spokeo Protect, or "Full Report" paywalls).</li>
+          <li><strong>Form won't load in Brave?</strong> Lower Brave Shields (orange lion icon) for that specific broker, or use the <strong>✉️ Copy Removal Email</strong> button if available.</li>
+          <li><strong>Want automatic form filling?</strong> Click <strong>⚡ Auto-Fill Tool</strong> in the top bar to install the 30-second local Chrome/Edge/Brave extension.</li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-primary" data-close="helpModal">Got it</button>
       </div>
     </div>
   </div>

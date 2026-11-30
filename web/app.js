@@ -931,6 +931,7 @@
     $("setupAddPersonBtn").addEventListener("click", () => openPersonModal(null));
     $("addBrokerBtn").addEventListener("click", () => openBrokerModal(null));
     $("bookmarkletModalBtn").addEventListener("click", () => openModal("bookmarkletModal"));
+    $("helpModalBtn").addEventListener("click", () => openModal("helpModal"));
     $("scannerViewBtn").addEventListener("click", openScanner);
     $("openScannerBtn").addEventListener("click", openScanner);
     $("scannerBackBtn").addEventListener("click", closeScanner);

@@ -48,6 +48,18 @@ Now whenever you open a data broker's opt-out form while CleanTrace is running, 
 
 ---
 
+## Recommended Workflow
+
+1. **Set up a dedicated opt-out email:** Create a free separate inbox (such as Proton Mail or an email alias) and add it to your profile in CleanTrace.
+2. **Scan for exposure:** Click **🔍 Find Exposed Sites → ⚡ Run Auto-Scan & Export CSV** (or run `python scan.py --person me`). CleanTrace searches your brokers, flags matches as **⚠️ Exposed** with their profile URLs, writes `exposure_report.csv`, and appends to `exposure_history.csv`.
+3. **Opt out at your own pace:** Click **⚠️ Opt Out Exposed** to work through only the sites that actually have your data. Progress saves to `tracker.csv` after every site so you can spread it across multiple days.
+4. **Confirm email links:** Click **✓ Email Clicked** on any **Awaiting Email** sites once you verify them in your inbox.
+5. **Rescan in 2–3 weeks & every 90 days:**
+   - Sites submitted **< 14 days ago** stay marked `Submitted` (`still_processing`) while search engines de-index them.
+   - Sites that still appear or **re-list after 14+ days** are automatically re-flagged as **⚠️ Exposed** so they jump back to the top of your queue.
+
+---
+
 ## Privacy & Security
 
 - **100% local:** The server binds strictly to `127.0.0.1` and never sends your data anywhere.
