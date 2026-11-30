@@ -37,12 +37,27 @@
   // ---------------------------------------------------------------- helpers
 
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg, opts = {}) {
     const el = $("toast");
-    el.textContent = msg;
+    el.innerHTML = "";
+    const span = document.createElement("span");
+    span.textContent = msg;
+    el.appendChild(span);
+    if (opts.undo) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toast-undo";
+      btn.textContent = "Undo";
+      btn.addEventListener("click", () => {
+        el.classList.add("hidden");
+        clearTimeout(toastTimer);
+        opts.undo();
+      });
+      el.appendChild(btn);
+    }
     el.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), opts.undo ? 6000 : 2400);
   }
 
   async function api(path, opts = {}) {
@@ -729,9 +744,10 @@
     $("focusProfileUrl").value = (row && row.profile_url) || "";
     $("focusUserNotes").value = (row && row.notes) || "";
 
-    // Highlight recommended outcome
+    // Highlight recommended outcome & current saved status
     document.querySelectorAll("#outcomeButtons .outcome-btn").forEach((btn) => {
-      btn.classList.remove("recommended");
+      btn.classList.remove("recommended", "is-active-status");
+      if (btn.dataset.status === st) btn.classList.add("is-active-status");
       if (broker.email_confirm && btn.dataset.status === "awaiting_email") btn.classList.add("recommended");
       if (!broker.email_confirm && btn.dataset.status === "submitted") btn.classList.add("recommended");
     });
@@ -802,9 +818,33 @@
     }
   }
 
+  let outcomeLockedUntil = 0;
+
+  function lockOutcomeButtons(ms = 750) {
+    outcomeLockedUntil = Date.now() + ms;
+    const btns = document.querySelectorAll("#outcomeButtons .outcome-btn");
+    btns.forEach((b) => (b.disabled = true));
+    setTimeout(() => {
+      btns.forEach((b) => (b.disabled = false));
+    }, ms);
+  }
+
+  function animateFocusCard() {
+    const card = document.querySelector(".focus-main");
+    if (!card) return;
+    card.classList.remove("card-advance");
+    void card.offsetWidth;
+    card.classList.add("card-advance");
+  }
+
   async function saveTrackerStatus(brokerId, status, extra = {}) {
     const p = activePerson();
     if (!p) return;
+    const prevRow = getRow(brokerId) ? { ...getRow(brokerId) } : null;
+    const prevIndex = state.focusIndex;
+    const brokerObj = state.brokers.find((b) => b.id === brokerId);
+    const brokerName = brokerObj ? brokerObj.name : brokerId;
+
     try {
       const res = await api("/api/tracker", {
         method: "POST",
@@ -820,19 +860,52 @@
       else delete state.tracker[p.id][brokerId];
 
       const label = (STATUS_META[status] || {}).label || status;
-      showToast(`Saved: ${label}`);
+      const undoFn = async () => {
+        await api("/api/tracker", {
+          method: "POST",
+          body: JSON.stringify({
+            person: p.id,
+            broker: brokerId,
+            status: prevRow ? prevRow.status : "pending",
+            profile_url: prevRow ? prevRow.profile_url : "",
+            notes: prevRow ? prevRow.notes : "",
+          }),
+        });
+        if (prevRow) state.tracker[p.id][brokerId] = prevRow;
+        else delete state.tracker[p.id][brokerId];
+        if (!$("focusView").classList.contains("hidden")) {
+          state.focusIndex = prevIndex;
+          renderFocus();
+          animateFocusCard();
+        } else {
+          renderDashboard();
+        }
+        showToast(`Undid ${brokerName}`);
+      };
 
       if (!$("focusView").classList.contains("hidden")) {
-        if (state.focusIndex < state.focusQueue.length - 1) {
+        const autoAdvance = $("autoAdvanceToggle") ? $("autoAdvanceToggle").checked : true;
+        if (autoAdvance && state.focusIndex < state.focusQueue.length - 1) {
           state.focusIndex++;
           state.showAllSensitive = false;
           renderFocus();
+          animateFocusCard();
+          lockOutcomeButtons(800);
           window.scrollTo({ top: 0, behavior: "smooth" });
-        } else {
-          showToast("🎉 You finished this queue!");
+          const nextBroker = state.brokers.find((b) => b.id === state.focusQueue[state.focusIndex]);
+          showToast(
+            `Saved ${brokerName} (${label}) → Next: ${nextBroker ? nextBroker.name : ""}`,
+            { undo: undoFn }
+          );
+        } else if (autoAdvance) {
+          showToast("🎉 You finished this queue!", { undo: undoFn });
           closeFocus();
+        } else {
+          renderFocus();
+          showToast(`Saved ${brokerName} as ${label}`, { undo: undoFn });
         }
       } else {
+        showToast(`Saved ${brokerName} as ${label}`, { undo: undoFn });
         renderDashboard();
       }
     } catch (err) {
@@ -1108,8 +1181,15 @@
       if (b && activePerson()) renderCopyChips(activePerson(), b);
     });
 
+    const savedAutoAdv = localStorage.getItem("cleantrace_auto_advance");
+    if (savedAutoAdv !== null) $("autoAdvanceToggle").checked = savedAutoAdv === "true";
+    $("autoAdvanceToggle").addEventListener("change", (e) => {
+      localStorage.setItem("cleantrace_auto_advance", String(e.target.checked));
+    });
+
     document.querySelectorAll("#outcomeButtons .outcome-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (Date.now() < outcomeLockedUntil) return;
         const bid = state.focusQueue[state.focusIndex];
         saveTrackerStatus(bid, btn.dataset.status, {
           profile_url: $("focusProfileUrl").value.trim(),

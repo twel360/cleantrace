@@ -479,6 +479,28 @@ input:focus, select:focus, textarea:focus {
   font-weight: 700;
   margin-bottom: 12px;
 }
+.step-label-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+@keyframes cardAdvance {
+  0% { opacity: 0.45; transform: translateX(14px); border-color: var(--primary); }
+  100% { opacity: 1; transform: translateX(0); border-color: var(--border); }
+}
+.focus-main.card-advance {
+  animation: cardAdvance 0.32s ease-out;
+}
+
+.outcome-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+  transform: none !important;
+}
+.outcome-btn.is-active-status {
+  box-shadow: 0 0 0 2px var(--emerald);
+  border-color: var(--emerald);
+}
 
 .step-num {
   width: 24px;
@@ -736,7 +758,21 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.9rem;
   font-weight: 600;
   box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
+.toast-undo {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toast-undo:hover { background: rgba(255, 255, 255, 0.22); }
 
 .empty-state {
   text-align: center;
