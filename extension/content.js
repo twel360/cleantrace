@@ -34,6 +34,7 @@
     };
     const auto = {
       "given-name": "first_name",
+      "additional-name": "middle_name",
       "family-name": "last_name",
       email: "email",
       "address-level2": "city",
@@ -45,6 +46,7 @@
       ["email", /e-?mail/],
       ["city_state", /city.{0,6}state|citystate/],
       ["first_name", /first|fname|given|forename/],
+      ["middle_name", /middle|mname|\bmi\b/],
       ["last_name", /last|lname|surname|family/],
       ["zip", /zip|postal/],
       ["city", /city|town/],

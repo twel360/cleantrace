@@ -278,6 +278,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             profile = {
                 "id": chosen["id"],
                 "first_name": chosen.get("first_name", ""),
+                "middle_name": chosen.get("middle_name", ""),
                 "last_name": chosen.get("last_name", ""),
                 "full_name": f"{chosen.get('first_name', '')} {chosen.get('last_name', '')}".strip(),
                 "email": chosen.get("email", ""),
