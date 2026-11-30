@@ -741,6 +741,15 @@ input:focus, select:focus, textarea:focus {
 .scanner-intro { margin-bottom: 18px; }
 .scanner-intro h2 { margin: 0 0 8px; font-size: 1.3rem; }
 .scanner-options { margin-top: 12px; }
+.autoscan-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.api-key-details { margin-top: 12px; }
+.api-key-details summary { cursor: pointer; }
 
 .scanner-batches {
   display: flex;

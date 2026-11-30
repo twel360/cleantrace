@@ -109,16 +109,27 @@
         <div class="card scanner-intro">
           <h2>🔍 Find Which Sites Actually Have Your Data</h2>
           <p class="muted">
-            Instead of opening 35+ broker sites and fighting Cloudflare/CAPTCHAs one by one,
-            search <strong>6 brokers at a time</strong> via Google or DuckDuckGo. Click any site that shows up
-            to flag it <strong>⚠️ Exposed</strong>, then mark the rest <em>Not Listed</em> in one click!
+            Automatically scan your broker list and generate <code>exposure_report.csv</code> (flagging every matched site as
+            <strong>⚠️ Exposed</strong> with its profile URL saved), or run manual 6-site search batches below.
           </p>
-          <div class="scanner-options">
+
+          <div class="autoscan-bar">
+            <button id="runAutoScanBtn" class="btn btn-primary btn-lg">⚡ Run Auto-Scan &amp; Export CSV</button>
+            <a id="downloadReportBtn" class="btn btn-secondary btn-lg hidden" href="/api/exposure-csv">⬇ Download exposure_report.csv</a>
             <label class="checkbox-row">
               <input id="scanIncludeCity" type="checkbox" checked />
-              Include city/state in search query (fewer false matches)
+              Include city/state
             </label>
           </div>
+
+          <details class="api-key-details">
+            <summary class="muted small">Optional: Use a free Brave Search API key (2,000 free scans/mo, never rate-limited)</summary>
+            <div class="input-row" style="margin-top:8px;">
+              <input id="braveApiKeyInput" type="password" placeholder="Paste Brave Search API key (stored only in this browser)..." />
+            </div>
+          </details>
+
+          <div id="autoScanStatus" class="callout hidden" style="margin-top:14px; margin-bottom:0;"></div>
         </div>
 
         <div id="scannerBatches" class="scanner-batches"></div>

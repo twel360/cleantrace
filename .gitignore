@@ -1,6 +1,7 @@
 # Personal data — NEVER commit
 people.yaml
 tracker.csv
+exposure_report.csv
 *.tmp
 *.bak
 .browser-profiles/

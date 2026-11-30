@@ -936,6 +936,53 @@
     $("scannerBackBtn").addEventListener("click", closeScanner);
     $("scanIncludeCity").addEventListener("change", renderScanner);
 
+    const savedBraveKey = localStorage.getItem("cleantrace_brave_key") || "";
+    if (savedBraveKey) $("braveApiKeyInput").value = savedBraveKey;
+    $("braveApiKeyInput").addEventListener("input", (e) => {
+      localStorage.setItem("cleantrace_brave_key", e.target.value.trim());
+    });
+
+    $("runAutoScanBtn").addEventListener("click", async () => {
+      const p = activePerson();
+      if (!p) return;
+      const btn = $("runAutoScanBtn");
+      const statusBox = $("autoScanStatus");
+      const dlBtn = $("downloadReportBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ Scanning brokers (~10s)...";
+      statusBox.classList.remove("hidden");
+      statusBox.textContent = `Scanning ${state.brokers.length} brokers for ${p.first_name} ${p.last_name}...`;
+
+      try {
+        const res = await api("/api/scan", {
+          method: "POST",
+          body: JSON.stringify({
+            person: p.id,
+            include_city: $("scanIncludeCity").checked,
+            brave_api_key: $("braveApiKeyInput").value.trim(),
+          }),
+        });
+        await reloadState();
+        renderScanner();
+        dlBtn.classList.remove("hidden");
+
+        const foundNames = (res.rows || [])
+          .filter((r) => r.found === "yes")
+          .map((r) => r.broker_name);
+        let msg = `Scan complete (${res.scanned} checked): found ${res.found_count} exposed site(s) and saved exposure_report.csv.`;
+        if (foundNames.length) msg += ` Exposed: ${foundNames.join(", ")}.`;
+        if (res.warning) msg += ` Note: ${res.warning}`;
+        statusBox.textContent = msg;
+        showToast(`Found ${res.found_count} exposed site(s) & saved CSV!`);
+      } catch (err) {
+        statusBox.textContent = `Scan failed: ${err.message}`;
+        showToast(`Scan error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "⚡ Run Auto-Scan & Export CSV";
+      }
+    });
+
     const launchExposedSession = () => {
       const exposed = state.brokers.filter((b) => getStatus(b.id) === "exposed");
       if (!exposed.length) {

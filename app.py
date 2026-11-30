@@ -290,6 +290,20 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             self._send_json({"profile": profile, "domains": sorted(domains)})
             return
 
+        if path == "/api/exposure-csv":
+            report = HERE / "exposure_report.csv"
+            if not report.exists():
+                self._send_json({"error": "No exposure_report.csv yet. Run an Auto-Scan first."}, 404)
+                return
+            data = report.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="exposure_report.csv"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
         if path == "/api/export":
             if TRACKER_FILE.exists():
                 data = TRACKER_FILE.read_bytes()
@@ -319,6 +333,23 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             body = self._read_json()
         except Exception as e:
             self._send_json({"error": f"Invalid JSON: {e}"}, 400)
+            return
+
+        if path == "/api/scan":
+            import scan as scanner_mod
+            person = str(body.get("person") or "").strip() or None
+            include_city = bool(body.get("include_city", True))
+            brave_key = str(body.get("brave_api_key") or "").strip()
+            try:
+                res = scanner_mod.run_scan(
+                    person_id=person,
+                    include_city=include_city,
+                    brave_api_key=brave_key,
+                    update_tracker=True,
+                )
+                self._send_json(res)
+            except Exception as e:
+                self._send_json({"error": str(e)}, 500)
             return
 
         if path == "/api/active-person":
