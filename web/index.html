@@ -26,6 +26,7 @@
           <button id="addPersonBtn" class="btn btn-ghost btn-sm" title="Add another person">+ Person</button>
         </div>
 
+        <button id="scannerViewBtn" class="btn btn-secondary btn-sm">🔍 Find Exposed Sites</button>
         <button id="bookmarkletModalBtn" class="btn btn-secondary btn-sm">⚡ Auto-Fill Tool</button>
         <button id="addBrokerBtn" class="btn btn-secondary btn-sm">+ Add Site</button>
         <a href="/api/export" class="btn btn-ghost btn-sm" title="Download tracker.csv">Export CSV</a>
@@ -51,6 +52,8 @@
               <p id="summarySub" class="muted">Loading...</p>
             </div>
             <div class="summary-actions">
+              <button id="openScannerBtn" class="btn btn-secondary btn-lg">🔍 Scan for Exposure</button>
+              <button id="startExposedBtn" class="btn btn-danger btn-lg hidden">⚠️ Opt Out Exposed (0)</button>
               <button id="startSessionBtn" class="btn btn-primary btn-lg">▶ Start Guided Session</button>
             </div>
           </div>
@@ -79,6 +82,7 @@
 
           <select id="statusFilter" aria-label="Filter by status">
             <option value="all">All Statuses</option>
+            <option value="exposed">⚠️ Exposed (Confirmed)</option>
             <option value="todo">To Do (Pending / Skipped)</option>
             <option value="awaiting_email">Awaiting Email Link</option>
             <option value="submitted">Submitted</option>
@@ -91,6 +95,47 @@
         <!-- Broker List -->
         <div id="brokerList" class="broker-list">
           <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- Exposure Scanner View -->
+      <section id="scannerView" class="hidden">
+        <div class="focus-nav">
+          <button id="scannerBackBtn" class="btn btn-ghost">← Back to Dashboard</button>
+          <div class="focus-counter" id="scannerSummary">0 sites flagged as Exposed</div>
+          <button id="scannerStartExposedBtn" class="btn btn-primary btn-sm">▶ Opt Out Exposed Sites</button>
+        </div>
+
+        <div class="card scanner-intro">
+          <h2>🔍 Find Which Sites Actually Have Your Data</h2>
+          <p class="muted">
+            Instead of opening 35+ broker sites and fighting Cloudflare/CAPTCHAs one by one,
+            search <strong>6 brokers at a time</strong> via Google or DuckDuckGo. Click any site that shows up
+            to flag it <strong>⚠️ Exposed</strong>, then mark the rest <em>Not Listed</em> in one click!
+          </p>
+          <div class="scanner-options">
+            <label class="checkbox-row">
+              <input id="scanIncludeCity" type="checkbox" checked />
+              Include city/state in search query (fewer false matches)
+            </label>
+          </div>
+        </div>
+
+        <div id="scannerBatches" class="scanner-batches"></div>
+
+        <div class="card scanner-import">
+          <h3>📋 Or Paste Exposed Sites (from Optery / Google)</h3>
+          <p class="muted small">
+            Paste broker names or domains (one per line or comma-separated — e.g. <code>Spokeo, Whitepages, Radaris, nuwber.com</code>).
+            Matching sites in your list will be flagged <strong>⚠️ Exposed</strong> immediately.
+          </p>
+          <div class="import-row">
+            <textarea id="importExposedInput" rows="3" placeholder="Spokeo&#10;Whitepages&#10;FastPeopleSearch&#10;..."></textarea>
+          </div>
+          <div class="import-actions">
+            <button id="importExposedBtn" class="btn btn-primary btn-sm">Flag Matching Sites as Exposed</button>
+            <span id="importResult" class="muted small"></span>
+          </div>
         </div>
       </section>
 

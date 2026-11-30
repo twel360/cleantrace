@@ -41,7 +41,7 @@ TRACKER_FILE = HERE / "tracker.csv"
 RECHECK_DAYS = 90
 
 TRACKER_FIELDS = ["person", "broker", "status", "date", "profile_url", "recheck_after", "notes"]
-VALID_STATUSES = {"pending", "submitted", "awaiting_email", "not_found", "manual", "skipped"}
+VALID_STATUSES = {"pending", "exposed", "submitted", "awaiting_email", "not_found", "manual", "skipped"}
 RECHECKABLE = {"submitted", "awaiting_email", "not_found"}
 
 STATES = {
@@ -327,6 +327,41 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             if pid:
                 ACTIVE_PERSON_ID = pid
             self._send_json({"ok": True, "active_person": ACTIVE_PERSON_ID})
+            return
+
+        if path == "/api/tracker/bulk":
+            person = str(body.get("person") or "").strip()
+            updates = body.get("updates") or []
+            if not person or not isinstance(updates, list):
+                self._send_json({"error": "Invalid bulk update payload"}, 400)
+                return
+            today = dt.date.today()
+            changed = {}
+            with DATA_LOCK:
+                rows = load_tracker()
+                for item in updates:
+                    broker = str(item.get("broker") or "").strip()
+                    status = str(item.get("status") or "").strip()
+                    if not broker or status not in VALID_STATUSES:
+                        continue
+                    if status == "pending":
+                        rows.pop((person, broker), None)
+                        changed[broker] = None
+                    else:
+                        prev = rows.get((person, broker), {})
+                        row = {
+                            "person": person,
+                            "broker": broker,
+                            "status": status,
+                            "date": today.isoformat(),
+                            "profile_url": item.get("profile_url", prev.get("profile_url", "")),
+                            "recheck_after": (today + dt.timedelta(days=RECHECK_DAYS)).isoformat() if status in RECHECKABLE else "",
+                            "notes": item.get("notes", prev.get("notes", "")),
+                        }
+                        rows[(person, broker)] = row
+                        changed[broker] = row
+                save_tracker(rows)
+            self._send_json({"ok": True, "changed": changed})
             return
 
         if path == "/api/tracker":

@@ -16,12 +16,21 @@
 
   const STATUS_META = {
     pending: { label: "Not Started", cls: "st-pending" },
+    exposed: { label: "⚠️ Exposed", cls: "st-exposed" },
     submitted: { label: "Submitted", cls: "st-submitted" },
     awaiting_email: { label: "Awaiting Email", cls: "st-awaiting_email" },
     not_found: { label: "Not Listed", cls: "st-not_found" },
     manual: { label: "Manual", cls: "st-manual" },
     skipped: { label: "Skipped", cls: "st-skipped" },
   };
+
+  const NON_SEARCHABLE_IDS = new Set([
+    "donotcall_registry",
+    "optoutprescreen",
+    "google_results_about_you",
+    "lexisnexis",
+    "acxiom",
+  ]);
 
   const $ = (id) => document.getElementById(id);
 
@@ -266,12 +275,12 @@
 
   function filteredBrokers() {
     const q = state.searchQuery.trim().toLowerCase();
-    return state.brokers.filter((b) => {
+    const list = state.brokers.filter((b) => {
       if (state.priorityFilter !== "all" && String(b.priority) !== state.priorityFilter) return false;
       const row = getRow(b.id);
       const st = row ? row.status : "pending";
       if (state.statusFilter === "todo") {
-        if (st !== "pending" && st !== "skipped") return false;
+        if (st !== "pending" && st !== "skipped" && st !== "exposed") return false;
       } else if (state.statusFilter === "recheck") {
         if (!isRecheckDue(row)) return false;
       } else if (state.statusFilter !== "all") {
@@ -282,6 +291,12 @@
         if (!hay.includes(q)) return false;
       }
       return true;
+    });
+    // Float confirmed "exposed" sites to the top
+    return list.sort((a, b) => {
+      const ae = getStatus(a.id) === "exposed" ? 0 : 1;
+      const be = getStatus(b.id) === "exposed" ? 0 : 1;
+      return ae - be;
     });
   }
 
@@ -323,12 +338,12 @@
   function renderSummary() {
     const p = activePerson();
     const total = state.brokers.length;
-    const counts = { todo: 0, awaiting_email: 0, submitted: 0, not_found: 0, manual: 0, recheck: 0 };
+    const counts = { exposed: 0, todo: 0, awaiting_email: 0, submitted: 0, not_found: 0, manual: 0, recheck: 0 };
 
     for (const b of state.brokers) {
       const row = getRow(b.id);
       const st = row ? row.status : "pending";
-      if (st === "pending" || st === "skipped") counts.todo++;
+      if (st === "pending" || st === "skipped" || st === "exposed") counts.todo++;
       if (st in counts) counts[st]++;
       if (isRecheckDue(row)) counts.recheck++;
     }
@@ -339,16 +354,25 @@
     $("summaryHeading").textContent = p
       ? `${p.first_name}'s Opt-Out Progress`
       : "Your Opt-Out Progress";
-    $("summarySub").textContent = `${done} of ${total} sites completed (${pct}%) · ${counts.todo} left to do`;
+    $("summarySub").textContent = `${done} of ${total} sites completed (${pct}%) · ${counts.exposed} confirmed exposed · ${counts.todo} left`;
     $("progressFill").style.width = `${pct}%`;
 
+    const exposedBtn = $("startExposedBtn");
+    if (counts.exposed > 0) {
+      exposedBtn.classList.remove("hidden");
+      exposedBtn.textContent = `⚠️ Opt Out Exposed (${counts.exposed})`;
+    } else {
+      exposedBtn.classList.add("hidden");
+    }
+
     const tiles = [
+      { key: "exposed", label: "⚠️ Exposed", val: counts.exposed, color: "#fda4af" },
       { key: "todo", label: "To Do", val: counts.todo, color: "#93c5fd" },
       { key: "awaiting_email", label: "Awaiting Email", val: counts.awaiting_email, color: "#fcd34d" },
       { key: "submitted", label: "Submitted", val: counts.submitted, color: "#6ee7b7" },
       { key: "not_found", label: "Not Listed", val: counts.not_found, color: "#7dd3fc" },
       { key: "manual", label: "Manual", val: counts.manual, color: "#ddd6fe" },
-      { key: "recheck", label: "Due for Recheck", val: counts.recheck, color: "#fda4af" },
+      { key: "recheck", label: "Due for Recheck", val: counts.recheck, color: "#fb923c" },
     ];
 
     const grid = $("statGrid");
@@ -438,6 +462,157 @@
 
   // ---------------------------------------------------------------- focus mode
 
+  // ---------------------------------------------------------------- exposure scanner
+
+  function extractDomain(broker) {
+    const raw = broker.search_url || broker.optout_url || "";
+    try {
+      const host = new URL(raw).hostname.toLowerCase().replace(/^www\./, "");
+      const parts = host.split(".");
+      return parts.length >= 2 ? parts.slice(-2).join(".") : host;
+    } catch {
+      return "";
+    }
+  }
+
+  function buildBatchQuery(brokers, person, includeCity) {
+    const name = `${person.first_name || ""} ${person.last_name || ""}`.trim();
+    const parts = [`"${name}"`];
+    if (includeCity) {
+      const st = (person.state || "").toUpperCase();
+      const stFull = state.states[st] || "";
+      if (person.city && stFull) parts.push(`("${person.city}" OR "${stFull}")`);
+      else if (person.city) parts.push(`"${person.city}"`);
+      else if (stFull) parts.push(`"${stFull}"`);
+    }
+    const domains = [...new Set(brokers.map(extractDomain).filter(Boolean))];
+    if (domains.length) {
+      parts.push("(" + domains.map((d) => `site:${d}`).join(" OR ") + ")");
+    }
+    return parts.join(" ");
+  }
+
+  function openScanner() {
+    if (!activePerson()) {
+      openPersonModal(null);
+      return;
+    }
+    $("dashboardView").classList.add("hidden");
+    $("focusView").classList.add("hidden");
+    $("scannerView").classList.remove("hidden");
+    renderScanner();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function closeScanner() {
+    $("scannerView").classList.add("hidden");
+    $("dashboardView").classList.remove("hidden");
+    renderDashboard();
+  }
+
+  async function bulkUpdateTracker(updates) {
+    const p = activePerson();
+    if (!p || !updates.length) return;
+    const res = await api("/api/tracker/bulk", {
+      method: "POST",
+      body: JSON.stringify({ person: p.id, updates }),
+    });
+    if (!state.tracker[p.id]) state.tracker[p.id] = {};
+    for (const [bid, row] of Object.entries(res.changed || {})) {
+      if (row) state.tracker[p.id][bid] = row;
+      else delete state.tracker[p.id][bid];
+    }
+  }
+
+  function renderScanner() {
+    const person = activePerson();
+    if (!person) return;
+    const includeCity = $("scanIncludeCity").checked;
+    const exposedCount = state.brokers.filter((b) => getStatus(b.id) === "exposed").length;
+    $("scannerSummary").textContent = `${exposedCount} site(s) flagged as Exposed`;
+    $("scannerStartExposedBtn").disabled = exposedCount === 0;
+    $("scannerStartExposedBtn").textContent = exposedCount
+      ? `▶ Opt Out Exposed (${exposedCount})`
+      : "▶ Opt Out Exposed Sites";
+
+    const searchable = state.brokers.filter((b) => !NON_SEARCHABLE_IDS.has(b.id) && extractDomain(b));
+    const batchSize = 6;
+    const container = $("scannerBatches");
+    container.innerHTML = "";
+
+    for (let i = 0; i < searchable.length; i += batchSize) {
+      const batch = searchable.slice(i, i + batchSize);
+      const batchNum = Math.floor(i / batchSize) + 1;
+      const query = buildBatchQuery(batch, person, includeCity);
+      const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+      const ddgUrl = `https://duckduckgo.com/?q=${encodeURIComponent(query)}`;
+
+      const card = document.createElement("div");
+      card.className = "batch-card";
+      card.innerHTML = `
+        <div class="batch-header">
+          <div class="batch-title">Batch ${batchNum} (${batch.length} sites)</div>
+          <div class="batch-search-btns">
+            <a class="btn btn-primary btn-sm" href="${escapeAttr(googleUrl)}" target="_blank" rel="noopener noreferrer">🔍 Search Google ↗</a>
+            <a class="btn btn-secondary btn-sm" href="${escapeAttr(ddgUrl)}" target="_blank" rel="noopener noreferrer">🦆 DuckDuckGo ↗</a>
+          </div>
+        </div>
+        <div class="batch-chips"></div>
+        <div class="batch-footer">
+          <span class="muted small">Click any site that appeared in search results to flag it Exposed.</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="clear-batch">Mark remaining as Not Listed</button>
+        </div>
+      `;
+
+      const chipsBox = card.querySelector(".batch-chips");
+      for (const b of batch) {
+        const st = getStatus(b.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        let cls = "scan-toggle";
+        let prefix = "○ ";
+        if (st === "exposed") {
+          cls += " is-exposed";
+          prefix = "⚠️ ";
+        } else if (st === "submitted" || st === "awaiting_email") {
+          cls += " is-done";
+          prefix = "✓ ";
+        } else if (st === "not_found") {
+          cls += " is-notfound";
+          prefix = "— ";
+        }
+        btn.className = cls;
+        btn.textContent = `${prefix}${b.name}`;
+        btn.title = `Current: ${(STATUS_META[st] || {}).label || st} — click to toggle Exposed`;
+        btn.addEventListener("click", async () => {
+          const next = st === "exposed" ? "pending" : "exposed";
+          await bulkUpdateTracker([{ broker: b.id, status: next }]);
+          renderScanner();
+          showToast(next === "exposed" ? `Flagged ${b.name} as Exposed` : `Cleared ${b.name}`);
+        });
+        chipsBox.appendChild(btn);
+      }
+
+      card.querySelector('[data-action="clear-batch"]').addEventListener("click", async () => {
+        const toMark = batch
+          .filter((b) => {
+            const st = getStatus(b.id);
+            return st === "pending" || st === "skipped";
+          })
+          .map((b) => ({ broker: b.id, status: "not_found" }));
+        if (!toMark.length) {
+          showToast("No unchecked sites left in this batch");
+          return;
+        }
+        await bulkUpdateTracker(toMark);
+        renderScanner();
+        showToast(`Marked ${toMark.length} site(s) as Not Listed`);
+      });
+
+      container.appendChild(card);
+    }
+  }
+
   function openFocusFor(brokerId, queueList) {
     if (!activePerson()) {
       openPersonModal(null);
@@ -447,6 +622,7 @@
     state.focusIndex = Math.max(0, state.focusQueue.indexOf(brokerId));
     state.showAllSensitive = false;
     $("dashboardView").classList.add("hidden");
+    $("scannerView").classList.add("hidden");
     $("focusView").classList.remove("hidden");
     renderFocus();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -747,6 +923,7 @@
       updateBookmarklets();
       renderDashboard();
       if (!$("focusView").classList.contains("hidden")) renderFocus();
+      if (!$("scannerView").classList.contains("hidden")) renderScanner();
     });
 
     $("editPersonBtn").addEventListener("click", () => openPersonModal(activePerson()));
@@ -754,6 +931,54 @@
     $("setupAddPersonBtn").addEventListener("click", () => openPersonModal(null));
     $("addBrokerBtn").addEventListener("click", () => openBrokerModal(null));
     $("bookmarkletModalBtn").addEventListener("click", () => openModal("bookmarkletModal"));
+    $("scannerViewBtn").addEventListener("click", openScanner);
+    $("openScannerBtn").addEventListener("click", openScanner);
+    $("scannerBackBtn").addEventListener("click", closeScanner);
+    $("scanIncludeCity").addEventListener("change", renderScanner);
+
+    const launchExposedSession = () => {
+      const exposed = state.brokers.filter((b) => getStatus(b.id) === "exposed");
+      if (!exposed.length) {
+        showToast("No sites flagged as Exposed yet — run the scanner first!");
+        return;
+      }
+      openFocusFor(exposed[0].id, exposed);
+    };
+    $("startExposedBtn").addEventListener("click", launchExposedSession);
+    $("scannerStartExposedBtn").addEventListener("click", launchExposedSession);
+
+    $("importExposedBtn").addEventListener("click", async () => {
+      const raw = $("importExposedInput").value.trim();
+      if (!raw) return;
+      const tokens = raw
+        .split(/[\n,;]+/)
+        .map((t) => t.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0])
+        .filter(Boolean);
+      const matched = [];
+      const unmatched = [];
+      for (const tok of tokens) {
+        const hit = state.brokers.find((b) => {
+          const dom = extractDomain(b);
+          return (
+            b.id.toLowerCase() === tok ||
+            b.name.toLowerCase().includes(tok) ||
+            tok.includes(b.name.toLowerCase()) ||
+            (dom && (dom === tok || dom.includes(tok) || tok.includes(dom)))
+          );
+        });
+        if (hit && !matched.some((m) => m.id === hit.id)) matched.push(hit);
+        else if (!hit) unmatched.push(tok);
+      }
+      if (matched.length) {
+        await bulkUpdateTracker(matched.map((b) => ({ broker: b.id, status: "exposed" })));
+        renderScanner();
+      }
+      const msg =
+        `Flagged ${matched.length} site(s) as Exposed.` +
+        (unmatched.length ? ` Not in list yet: ${unmatched.slice(0, 6).join(", ")}` : "");
+      $("importResult").textContent = msg;
+      showToast(`Flagged ${matched.length} exposed site(s)`);
+    });
 
     $("searchInput").addEventListener("input", (e) => {
       state.searchQuery = e.target.value;
@@ -775,11 +1000,13 @@
     });
 
     $("startSessionBtn").addEventListener("click", () => {
+      const exposed = state.brokers.filter((b) => getStatus(b.id) === "exposed");
       const pending = state.brokers.filter((b) => {
         const st = getStatus(b.id);
         return st === "pending" || st === "skipped";
       });
-      const queue = pending.length ? pending : filteredBrokers();
+      const combined = [...exposed, ...pending];
+      const queue = combined.length ? combined : filteredBrokers();
       if (!queue.length) {
         showToast("All sites are completed!");
         return;

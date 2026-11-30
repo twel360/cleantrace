@@ -188,22 +188,25 @@ brokers:
     name: ClustrMaps
     priority: 1
     search_url: https://clustrmaps.com/
-    optout_url: https://clustrmaps.com/blur
+    optout_url: https://clustrmaps.com/bl/opt-out
+    optout_email: support@clustrmaps.com
     email_confirm: true
     notes: >
       Search for your name or address on ClustrMaps, copy your profile URL,
-      and submit it on the /blur opt-out page.
+      and submit it on the /bl/opt-out page (or email support@clustrmaps.com if
+      the site is timing out). Check spam for the confirmation link.
 
   - id: mylife
     name: MyLife
     priority: 1
     search_url: https://www.mylife.com/
-    optout_url: https://www.mylife.com/ccpa/index.pubview
-    optout_email: removalrequests@mylife.com
+    optout_url: https://www.mylife.com/privacyrequest
+    optout_email: privacy@mylife.com
     notes: >
-      Do NOT create an account or upload an ID. Submit the CCPA opt-out form
-      directly, or use the "Draft Removal Email" button to email
-      removalrequests@mylife.com with your name and profile URL.
+      Do NOT create an account or upload an ID. Submit the privacy request form
+      at mylife.com/privacyrequest, or use the "Copy Removal Email" button to
+      email privacy@mylife.com (backup: customercare@mylife.com) with your name
+      and profile URL.
 
   # ------------------------------------------------------------------ Priority 2 (High)
   - id: checkpeople
