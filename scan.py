@@ -274,13 +274,13 @@ def run_scan(
 
             change = "clear"
             if hit:
-                if prev_status in ("submitted", "awaiting_email"):
-                    if days_since is not None and days_since < PROCESSING_GRACE_DAYS:
+                if prev_status in ("submitted", "awaiting_email", "verified_removed"):
+                    if prev_status != "verified_removed" and days_since is not None and days_since < PROCESSING_GRACE_DAYS:
                         # Within 14-day removal/de-indexing window: keep submitted status
                         change = f"still_processing ({days_since}d)"
                         still_processing.append(bid)
                     else:
-                        # Past grace period and still/again showing up -> re-listed!
+                        # Past grace period (or was verified_removed) and showing up -> re-listed!
                         change = "relisted"
                         relisted.append(bid)
                         if update_tracker:
@@ -314,6 +314,18 @@ def run_scan(
                 if prev_status == "submitted":
                     change = "verified_removed"
                     verified_clear.append(bid)
+                    if update_tracker:
+                        tracker[(person["id"], bid)] = {
+                            "person": person["id"],
+                            "broker": bid,
+                            "status": "verified_removed",
+                            "date": today_iso,
+                            "profile_url": prev.get("profile_url", "") if prev else "",
+                            "recheck_after": (today + dt.timedelta(days=ct.RECHECK_DAYS)).isoformat(),
+                            "notes": f"Verified not showing up on {today_iso}",
+                        }
+                elif prev_status == "verified_removed":
+                    change = "still_clear"
 
             report_rows.append({
                 "person": person["id"],
@@ -329,7 +341,7 @@ def run_scan(
                 "scanned_at": scanned_at,
             })
 
-        if update_tracker and (newly_flagged or relisted):
+        if update_tracker and (newly_flagged or relisted or verified_clear):
             ct.save_tracker(tracker)
 
     # Write latest snapshot to exposure_report.csv

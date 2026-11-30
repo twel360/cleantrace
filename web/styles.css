@@ -411,6 +411,7 @@ input:focus, select:focus, textarea:focus {
 .st-pending { background: var(--slate-bg); color: #cbd5e1; }
 .st-exposed { background: var(--rose-bg); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
 .st-submitted { background: var(--emerald-bg); color: #6ee7b7; }
+.st-verified { background: rgba(20, 184, 166, 0.18); color: #5eead4; border: 1px solid rgba(20, 184, 166, 0.45); }
 .st-awaiting_email { background: var(--amber-bg); color: #fcd34d; }
 .st-not_found { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
 .st-manual { background: var(--purple-bg); color: #ddd6fe; }

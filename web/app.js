@@ -18,6 +18,7 @@
     pending: { label: "Not Started", cls: "st-pending" },
     exposed: { label: "⚠️ Exposed", cls: "st-exposed" },
     submitted: { label: "Submitted", cls: "st-submitted" },
+    verified_removed: { label: "✓ Verified Gone", cls: "st-verified" },
     awaiting_email: { label: "Awaiting Email", cls: "st-awaiting_email" },
     not_found: { label: "Not Listed", cls: "st-not_found" },
     manual: { label: "Manual", cls: "st-manual" },
@@ -87,7 +88,7 @@
 
   function isRecheckDue(row) {
     if (!row || !row.recheck_after) return false;
-    return ["submitted", "awaiting_email", "not_found"].includes(row.status) && row.recheck_after <= state.today;
+    return ["submitted", "verified_removed", "awaiting_email", "not_found"].includes(row.status) && row.recheck_after <= state.today;
   }
 
   function slug(text, lower = false) {
@@ -356,7 +357,7 @@
   function renderSummary() {
     const p = activePerson();
     const total = state.brokers.length;
-    const counts = { exposed: 0, todo: 0, awaiting_email: 0, submitted: 0, not_found: 0, manual: 0, recheck: 0 };
+    const counts = { exposed: 0, todo: 0, awaiting_email: 0, submitted: 0, verified_removed: 0, not_found: 0, manual: 0, recheck: 0 };
 
     for (const b of state.brokers) {
       const row = getRow(b.id);
@@ -366,13 +367,13 @@
       if (isRecheckDue(row)) counts.recheck++;
     }
 
-    const done = counts.submitted + counts.not_found;
+    const done = counts.submitted + counts.verified_removed + counts.not_found;
     const pct = total ? Math.round((done / total) * 100) : 0;
 
     $("summaryHeading").textContent = p
       ? `${p.first_name}'s Opt-Out Progress`
       : "Your Opt-Out Progress";
-    $("summarySub").textContent = `${done} of ${total} sites completed (${pct}%) · ${counts.exposed} confirmed exposed · ${counts.todo} left`;
+    $("summarySub").textContent = `${done} of ${total} sites completed (${pct}%) · ${counts.verified_removed} verified gone · ${counts.exposed} exposed`;
     $("progressFill").style.width = `${pct}%`;
 
     const exposedBtn = $("startExposedBtn");
@@ -388,6 +389,7 @@
       { key: "todo", label: "To Do", val: counts.todo, color: "#93c5fd" },
       { key: "awaiting_email", label: "Awaiting Email", val: counts.awaiting_email, color: "#fcd34d" },
       { key: "submitted", label: "Submitted", val: counts.submitted, color: "#6ee7b7" },
+      { key: "verified_removed", label: "✓ Verified Gone", val: counts.verified_removed, color: "#5eead4" },
       { key: "not_found", label: "Not Listed", val: counts.not_found, color: "#7dd3fc" },
       { key: "manual", label: "Manual", val: counts.manual, color: "#ddd6fe" },
       { key: "recheck", label: "Due for Recheck", val: counts.recheck, color: "#fb923c" },
@@ -592,9 +594,9 @@
         if (st === "exposed") {
           cls += " is-exposed";
           prefix = "⚠️ ";
-        } else if (st === "submitted" || st === "awaiting_email") {
+        } else if (st === "submitted" || st === "awaiting_email" || st === "verified_removed") {
           cls += " is-done";
-          prefix = "✓ ";
+          prefix = st === "verified_removed" ? "✓✓ " : "✓ ";
         } else if (st === "not_found") {
           cls += " is-notfound";
           prefix = "— ";

@@ -41,8 +41,8 @@ TRACKER_FILE = HERE / "tracker.csv"
 RECHECK_DAYS = 90
 
 TRACKER_FIELDS = ["person", "broker", "status", "date", "profile_url", "recheck_after", "notes"]
-VALID_STATUSES = {"pending", "exposed", "submitted", "awaiting_email", "not_found", "manual", "skipped"}
-RECHECKABLE = {"submitted", "awaiting_email", "not_found"}
+VALID_STATUSES = {"pending", "exposed", "submitted", "verified_removed", "awaiting_email", "not_found", "manual", "skipped"}
+RECHECKABLE = {"submitted", "verified_removed", "awaiting_email", "not_found"}
 
 STATES = {
     "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California",
