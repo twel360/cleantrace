@@ -966,14 +966,27 @@
         renderScanner();
         dlBtn.classList.remove("hidden");
 
-        const foundNames = (res.rows || [])
-          .filter((r) => r.found === "yes")
-          .map((r) => r.broker_name);
-        let msg = `Scan complete (${res.scanned} checked): found ${res.found_count} exposed site(s) and saved exposure_report.csv.`;
-        if (foundNames.length) msg += ` Exposed: ${foundNames.join(", ")}.`;
-        if (res.warning) msg += ` Note: ${res.warning}`;
-        statusBox.textContent = msg;
-        showToast(`Found ${res.found_count} exposed site(s) & saved CSV!`);
+        const byId = Object.fromEntries(state.brokers.map((b) => [b.id, b.name]));
+        const parts = [`Scan complete (${res.scanned} checked):`];
+        if ((res.newly_flagged || []).length) {
+          parts.push(`⚠️ ${res.newly_flagged.length} new exposure(s): ${res.newly_flagged.map((id) => byId[id] || id).join(", ")}.`);
+        }
+        if ((res.relisted || []).length) {
+          parts.push(`🔁 ${res.relisted.length} RE-LISTED (came back after ${res.grace_days || 14}d): ${res.relisted.map((id) => byId[id] || id).join(", ")}.`);
+        }
+        if ((res.still_processing || []).length) {
+          parts.push(`⏳ ${res.still_processing.length} still processing (<${res.grace_days || 14}d since opt-out): ${res.still_processing.map((id) => byId[id] || id).join(", ")}.`);
+        }
+        if ((res.verified_clear || []).length) {
+          parts.push(`✓ ${res.verified_clear.length} verified gone!`);
+        }
+        if (parts.length === 1) {
+          parts.push("No new exposures found.");
+        }
+        parts.push("Saved exposure_report.csv & appended to exposure_history.csv.");
+        if (res.warning) parts.push(`Note: ${res.warning}`);
+        statusBox.textContent = parts.join(" ");
+        showToast(`Scan done: ${res.found_count} found (${(res.relisted || []).length} re-listed)`);
       } catch (err) {
         statusBox.textContent = `Scan failed: ${err.message}`;
         showToast(`Scan error: ${err.message}`);

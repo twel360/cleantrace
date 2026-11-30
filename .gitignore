@@ -2,6 +2,7 @@
 people.yaml
 tracker.csv
 exposure_report.csv
+exposure_history.csv
 *.tmp
 *.bak
 .browser-profiles/

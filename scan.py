@@ -35,6 +35,8 @@ import app as ct
 
 HERE = Path(__file__).resolve().parent
 REPORT_FILE = HERE / "exposure_report.csv"
+HISTORY_FILE = HERE / "exposure_history.csv"
+PROCESSING_GRACE_DAYS = 14
 
 NON_SEARCHABLE_IDS = {
     "donotcall_registry",
@@ -50,6 +52,7 @@ REPORT_FIELDS = [
     "broker_name",
     "priority",
     "found",
+    "change",
     "profile_url",
     "optout_url",
     "match_title",
@@ -243,24 +246,93 @@ def run_scan(
         if i < len(batches):
             time.sleep(0.5 if api_key else 1.8)
 
-    # Build report rows & save exposure_report.csv
+    # Compare against existing tracker state (grace period vs re-listed vs new)
+    today = dt.date.today()
+    today_iso = today.isoformat()
     scanned_at = dt.datetime.now().isoformat(timespec="seconds")
-    report_rows = []
-    for b in searchable:
-        hit = hits.get(b["id"])
-        report_rows.append({
-            "person": person["id"],
-            "broker_id": b["id"],
-            "broker_name": b["name"],
-            "priority": b["priority"],
-            "found": "yes" if hit else "no",
-            "profile_url": hit["url"] if hit else "",
-            "optout_url": b.get("optout_url") or "",
-            "match_title": hit["title"] if hit else "",
-            "match_snippet": hit["snippet"] if hit else "",
-            "scanned_at": scanned_at,
-        })
 
+    newly_flagged: list[str] = []
+    relisted: list[str] = []
+    still_processing: list[str] = []
+    verified_clear: list[str] = []
+    report_rows: list[dict] = []
+
+    with ct.DATA_LOCK:
+        tracker = ct.load_tracker()
+
+        for b in searchable:
+            bid = b["id"]
+            hit = hits.get(bid)
+            prev = tracker.get((person["id"], bid))
+            prev_status = prev.get("status", "") if prev else ""
+            days_since = None
+            if prev and prev.get("date"):
+                try:
+                    days_since = (today - dt.date.fromisoformat(prev["date"])).days
+                except ValueError:
+                    days_since = None
+
+            change = "clear"
+            if hit:
+                if prev_status in ("submitted", "awaiting_email"):
+                    if days_since is not None and days_since < PROCESSING_GRACE_DAYS:
+                        # Within 14-day removal/de-indexing window: keep submitted status
+                        change = f"still_processing ({days_since}d)"
+                        still_processing.append(bid)
+                    else:
+                        # Past grace period and still/again showing up -> re-listed!
+                        change = "relisted"
+                        relisted.append(bid)
+                        if update_tracker:
+                            tracker[(person["id"], bid)] = {
+                                "person": person["id"],
+                                "broker": bid,
+                                "status": "exposed",
+                                "date": today_iso,
+                                "profile_url": hit["url"],
+                                "recheck_after": "",
+                                "notes": f"Re-appeared on {today_iso} (was {prev_status} {prev.get('date', '')})",
+                            }
+                elif prev_status == "exposed":
+                    change = "still_exposed"
+                    if update_tracker and not prev.get("profile_url"):
+                        prev["profile_url"] = hit["url"]
+                else:
+                    change = "new_exposure"
+                    newly_flagged.append(bid)
+                    if update_tracker:
+                        tracker[(person["id"], bid)] = {
+                            "person": person["id"],
+                            "broker": bid,
+                            "status": "exposed",
+                            "date": today_iso,
+                            "profile_url": hit["url"],
+                            "recheck_after": "",
+                            "notes": prev.get("notes", "") if prev else f"Auto-found on {today_iso}",
+                        }
+            else:
+                if prev_status == "submitted":
+                    change = "verified_removed"
+                    verified_clear.append(bid)
+
+            report_rows.append({
+                "person": person["id"],
+                "broker_id": bid,
+                "broker_name": b["name"],
+                "priority": b["priority"],
+                "found": "yes" if hit else "no",
+                "change": change,
+                "profile_url": hit["url"] if hit else (prev.get("profile_url", "") if prev else ""),
+                "optout_url": b.get("optout_url") or "",
+                "match_title": hit["title"] if hit else "",
+                "match_snippet": hit["snippet"] if hit else "",
+                "scanned_at": scanned_at,
+            })
+
+        if update_tracker and (newly_flagged or relisted):
+            ct.save_tracker(tracker)
+
+    # Write latest snapshot to exposure_report.csv
     tmp = REPORT_FILE.with_suffix(".csv.tmp")
     with tmp.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=REPORT_FIELDS)
@@ -269,27 +341,14 @@ def run_scan(
             w.writerow(row)
     os.replace(tmp, REPORT_FILE)
 
-    # Flag matched brokers as "exposed" in tracker.csv (without overwriting submitted ones)
-    newly_flagged = []
-    if update_tracker and hits:
-        today = dt.date.today().isoformat()
-        with ct.DATA_LOCK:
-            tracker = ct.load_tracker()
-            for bid, hit in hits.items():
-                prev = tracker.get((person["id"], bid))
-                if prev and prev.get("status") in ("submitted", "awaiting_email"):
-                    continue
-                tracker[(person["id"], bid)] = {
-                    "person": person["id"],
-                    "broker": bid,
-                    "status": "exposed",
-                    "date": today,
-                    "profile_url": hit["url"],
-                    "recheck_after": "",
-                    "notes": prev.get("notes", "") if prev else "Auto-found by scanner",
-                }
-                newly_flagged.append(bid)
-            ct.save_tracker(tracker)
+    # Append this scan to exposure_history.csv so you keep a full timeline
+    write_header = not HISTORY_FILE.exists()
+    with HISTORY_FILE.open("a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=REPORT_FIELDS)
+        if write_header:
+            w.writeheader()
+        for row in report_rows:
+            w.writerow(row)
 
     return {
         "ok": True,
@@ -298,8 +357,13 @@ def run_scan(
         "scanned": len(searchable),
         "found_count": len(hits),
         "newly_flagged": newly_flagged,
+        "relisted": relisted,
+        "still_processing": still_processing,
+        "verified_clear": verified_clear,
+        "grace_days": PROCESSING_GRACE_DAYS,
         "warning": warning,
         "report_path": str(REPORT_FILE),
+        "history_path": str(HISTORY_FILE),
         "rows": report_rows,
     }
 
