@@ -1,5 +1,8 @@
 (() => {
   if (location.hostname === "127.0.0.1" || location.hostname === "localhost") return;
+  // The popup may inject this file into a page that already has it.
+  if (window.__cleantraceLoaded) return;
+  window.__cleantraceLoaded = true;
 
   function fillFields(data) {
     const filled = [];
@@ -153,15 +156,12 @@
     setTimeout(() => el.remove(), 3500);
   }
 
-  function hostMatches(domains) {
-    const host = location.hostname.toLowerCase();
-    return (domains || []).some((d) => host === d || host.endsWith("." + d));
-  }
-
-  // Auto-fill automatically ONLY on known broker domains from your local dashboard
+  // This script is only registered on broker sites you approved in the
+  // popup. The background worker tells the dashboard which page this is, and
+  // the dashboard sends back only the fields this particular broker needs
+  // (nothing at all if the page isn't a known broker form).
   chrome.runtime.sendMessage({ type: "GET_PROFILE" }, (res) => {
     if (chrome.runtime.lastError || !res || !res.ok || !res.profile) return;
-    if (!hostMatches(res.domains)) return;
 
     const tryFill = () => {
       const filled = fillFields(res.profile);
