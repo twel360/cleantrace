@@ -16,11 +16,13 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import hmac
 import http.server
 import json
 import mimetypes
 import os
 import re
+import secrets
 import socketserver
 import sys
 import threading
@@ -61,6 +63,25 @@ STATES = {
 DATA_LOCK = threading.Lock()
 ACTIVE_PERSON_ID: str | None = None
 
+# Random per-run secret. The dashboard page receives it in a <meta> tag and
+# sends it back on every API call, so other websites open in your browser
+# can't read or change your data through this local server.
+API_TOKEN = secrets.token_urlsafe(32)
+TOKEN_HEADER = "X-CleanTrace-Token"
+
+# Endpoints the browser extension may call. They need no token, but they
+# only answer the dashboard itself or a browser extension, never a website.
+EXTENSION_PATHS = {"/api/active-profile"}
+EXTENSION_ORIGIN_PREFIXES = ("chrome-extension://", "moz-extension://")
+
+# Filled on every opt-out form. Anything in SENSITIVE_FIELDS is only sent to
+# the extension for brokers that list it in extra_fields.
+BASE_PROFILE_FIELDS = ["first_name", "last_name", "full_name", "email", "city",
+                       "state", "state_full", "city_state", "zip"]
+SENSITIVE_FIELDS = ["middle_name", "birth_date", "phone", "address", "age"]
+BIRTH_PARTS = ["birth_year", "birth_month", "birth_day"]
+ALLOWED_URL_SCHEMES = ("http", "https")
+
 
 # ------------------------------------------------------------------ storage
 
@@ -90,6 +111,7 @@ def load_brokers() -> list[dict]:
         item["search_template"] = str(item.get("search_template") or "").strip()
         item["optout_url"] = str(item.get("optout_url") or "").strip()
         item["optout_email"] = str(item.get("optout_email") or "").strip()
+        item["autofill"] = item.get("autofill", True) is not False
         result.append(item)
     return result
 
@@ -116,6 +138,8 @@ def save_brokers(brokers: list[dict]) -> None:
             entry["phone_call"] = True
         if b.get("extra_fields"):
             entry["extra_fields"] = list(b["extra_fields"])
+        if b.get("autofill", True) is False:
+            entry["autofill"] = False
         if b.get("notes"):
             entry["notes"] = b["notes"]
         cleaned.append(entry)
@@ -191,6 +215,123 @@ def slugify_id(text: str) -> str:
     return s or "item"
 
 
+# --------------------------------------------------------------- auto-fill
+
+def url_host(url: str) -> str:
+    """Full hostname of a URL, lowercased, without a leading 'www.'."""
+    try:
+        host = (urllib.parse.urlparse(url).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+    return host[4:] if host.startswith("www.") else host
+
+
+def root_domain(host: str) -> str:
+    parts = host.split(".")
+    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+
+def host_matches(page_host: str, site_host: str) -> bool:
+    if not page_host or not site_host:
+        return False
+    page_host = page_host.lower().rstrip(".")
+    if page_host.startswith("www."):
+        page_host = page_host[4:]
+    return page_host == site_host or page_host.endswith("." + site_host)
+
+
+def autofill_sites(brokers: list[dict]) -> list[str]:
+    """Exact hosts the extension may auto-fill on (opt-out and search pages)."""
+    hosts = set()
+    for b in brokers:
+        if not b.get("autofill", True):
+            continue
+        for key in ("optout_url", "search_url"):
+            h = url_host(b.get(key) or "")
+            if h:
+                hosts.add(h)
+    return sorted(hosts)
+
+
+def match_page(brokers: list[dict], page_host: str, mode: str) -> tuple[list[dict], str]:
+    """Find the brokers a page belongs to.
+
+    Returns (brokers, kind) where kind is "optout", "search" or "" (no match).
+    Automatic fills only match exact hosts of brokers with auto-fill on. A
+    manual click from the extension popup may also match on the root domain,
+    because some sites move their forms between subdomains.
+    """
+    candidates = brokers if mode == "manual" else [b for b in brokers if b.get("autofill", True)]
+    for key, kind in (("optout_url", "optout"), ("search_url", "search")):
+        hits = [b for b in candidates if host_matches(page_host, url_host(b.get(key) or ""))]
+        if hits:
+            return hits, kind
+    if mode == "manual" and page_host:
+        root = root_domain(page_host.lower())
+        hits = [b for b in candidates
+                if root in {root_domain(url_host(b.get(k) or "")) for k in ("optout_url", "search_url")}]
+        if hits:
+            return hits, "optout"
+    return [], ""
+
+
+def _age_from(birth_date: str) -> str:
+    try:
+        b = dt.date.fromisoformat(birth_date)
+    except ValueError:
+        return ""
+    t = dt.date.today()
+    age = t.year - b.year - ((t.month, t.day) < (b.month, b.day))
+    return str(age) if age > 0 else ""
+
+
+def extension_profile(person: dict, matched: list[dict], kind: str) -> dict:
+    """The fields the extension may fill on one page, and nothing more."""
+    st = str(person.get("state") or "").upper()
+    city = str(person.get("city") or "")
+    first = str(person.get("first_name") or "")
+    last = str(person.get("last_name") or "")
+    profile = {
+        "id": person["id"],
+        "first_name": first,
+        "last_name": last,
+        "full_name": f"{first} {last}".strip(),
+        "email": str(person.get("email") or ""),
+        "city": city,
+        "state": st,
+        "state_full": STATES.get(st, ""),
+        "city_state": f"{city}, {st}" if city and st else "",
+        "zip": str(person.get("zip") or ""),
+    }
+    if kind == "search":
+        # Search forms never need your email; same rule as the CLI.
+        profile["email"] = ""
+    allowed = set()
+    if kind == "optout":
+        for b in matched:
+            allowed.update(b.get("extra_fields") or [])
+    for key in SENSITIVE_FIELDS:
+        profile[key] = str(person.get(key) or "") if key in allowed else ""
+    if "age" in allowed and not profile["age"]:
+        profile["age"] = _age_from(str(person.get("birth_date") or ""))
+    dob = profile["birth_date"].split("-")
+    if len(dob) == 3 and all(x.isdigit() for x in dob):
+        profile["birth_year"], profile["birth_month"], profile["birth_day"] = dob[0], str(int(dob[1])), str(int(dob[2]))
+    else:
+        profile.update({k: "" for k in BIRTH_PARTS})
+    return profile
+
+
+def valid_url(url: str) -> bool:
+    if not url:
+        return True
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except ValueError:
+        return False
+    return parsed.scheme.lower() in ALLOWED_URL_SCHEMES and bool(parsed.hostname)
+
+
 # ------------------------------------------------------------------ HTTP API
 
 class ReusableTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
@@ -204,14 +345,84 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         if args and str(args[1]).startswith(("4", "5")):
             super().log_message(format, *args)
 
+    # ------------------------------------------------------ request guards
+
+    def _security_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+
+    def _own_origins(self) -> set[str]:
+        port = self.server.server_address[1]
+        return {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+
+    def _guard(self, path: str, query: dict) -> bool:
+        """Refuse requests that don't come from the dashboard or the extension.
+
+        - Host check: blocks DNS-rebinding, where a website points its own
+          domain name at 127.0.0.1 to read this server as "same origin".
+        - Origin check: websites always send their Origin on cross-site
+          fetches and form posts; only our own page (and, for the extension's
+          endpoint, browser extensions) may call the API.
+        - Token: every API call except the extension's must carry the random
+          per-run token from the dashboard page.
+        - JSON only: POST bodies must be application/json, which a plain HTML
+          form on another site cannot send.
+        """
+        port = self.server.server_address[1]
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+            self._send_json({"error": "Forbidden host"}, 403)
+            return False
+
+        if not path.startswith("/api/"):
+            return True  # static dashboard files
+
+        origin = self.headers.get("Origin")
+        is_extension_path = path in EXTENSION_PATHS and self.command == "GET"
+        if origin is not None and origin not in self._own_origins():
+            if not (is_extension_path and origin.startswith(EXTENSION_ORIGIN_PREFIXES)):
+                self._send_json({"error": "Forbidden origin"}, 403)
+                return False
+
+        if is_extension_path:
+            return True
+
+        token = self.headers.get(TOKEN_HEADER) or ""
+        if not token and self.command == "GET":
+            token = (query.get("token") or [""])[0]  # for plain download links
+        if not hmac.compare_digest(token.encode(), API_TOKEN.encode()):
+            self._send_json({"error": "Missing or invalid token. Reload the dashboard."}, 403)
+            return False
+
+        if self.command == "POST":
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                self._send_json({"error": "Content-Type must be application/json"}, 415)
+                return False
+        return True
+
+    # ------------------------------------------------------------ responses
+
     def _send_json(self, payload: dict, status: int = 200) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self._security_headers()
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_download(self, data: bytes, filename: str) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Length", str(len(data)))
+        self._security_headers()
+        self.end_headers()
+        self.wfile.write(data)
 
     def _send_file(self, path: Path) -> None:
         if not path.exists() or not path.is_file():
@@ -225,10 +436,13 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         elif path.suffix == ".html":
             ctype = "text/html; charset=utf-8"
         data = path.read_bytes()
+        if path.suffix == ".html":
+            meta = f'<meta name="cleantrace-token" content="{API_TOKEN}" />\n</head>'
+            data = data.decode("utf-8").replace("</head>", meta, 1).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", ctype or "application/octet-stream")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self._security_headers()
         self.end_headers()
         self.wfile.write(data)
 
@@ -240,6 +454,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
+        if not self._guard(path, query):
+            return
 
         if path == "/api/state":
             with DATA_LOCK:
@@ -257,44 +474,31 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             return
 
         if path == "/api/active-profile":
+            # Called by the browser extension. It sends the hostname of the
+            # page it is on and gets back only the fields that page may use.
+            page_host = (query.get("host") or [""])[0].strip().lower()
+            mode = "manual" if (query.get("mode") or [""])[0] == "manual" else "auto"
             with DATA_LOCK:
                 people = load_people()
                 brokers = load_brokers()
-                chosen = next((p for p in people if p["id"] == ACTIVE_PERSON_ID), None) or (people[0] if people else None)
+            chosen = next((p for p in people if p["id"] == ACTIVE_PERSON_ID), None) or (people[0] if people else None)
+            sites = autofill_sites(brokers)
             if not chosen:
-                self._send_json({"profile": None, "domains": []})
+                self._send_json({"profile": None, "sites": sites})
                 return
-            st = (chosen.get("state") or "").upper()
-            domains = set()
-            for b in brokers:
-                for key in ("optout_url", "search_url"):
-                    u = b.get(key) or ""
-                    if u:
-                        host = urllib.parse.urlparse(u).hostname or ""
-                        if host:
-                            parts = host.lower().split(".")
-                            if len(parts) >= 2:
-                                domains.add(".".join(parts[-2:]))
-            dob = chosen.get("birth_date", "")
-            dob_parts = dob.split("-") if len(dob.split("-")) == 3 else ["", "", ""]
-            profile = {
-                "id": chosen["id"],
-                "first_name": chosen.get("first_name", ""),
-                "middle_name": chosen.get("middle_name", ""),
-                "last_name": chosen.get("last_name", ""),
-                "full_name": f"{chosen.get('first_name', '')} {chosen.get('last_name', '')}".strip(),
-                "email": chosen.get("email", ""),
-                "city": chosen.get("city", ""),
-                "state": st,
-                "state_full": STATES.get(st, ""),
-                "city_state": f"{chosen.get('city', '')}, {st}" if chosen.get("city") and st else "",
-                "zip": chosen.get("zip", ""),
-                "birth_date": dob,
-                "birth_year": dob_parts[0],
-                "birth_month": str(int(dob_parts[1])) if dob_parts[1].isdigit() else "",
-                "birth_day": str(int(dob_parts[2])) if dob_parts[2].isdigit() else "",
-            }
-            self._send_json({"profile": profile, "domains": sorted(domains)})
+            matched, kind = match_page(brokers, page_host, mode)
+            if not kind and mode == "auto":
+                # Not a broker page: send nothing personal.
+                self._send_json({"profile": None, "sites": sites,
+                                 "person": {"id": chosen["id"], "first_name": chosen.get("first_name", "")}})
+                return
+            profile = extension_profile(chosen, matched, kind or "base")
+            self._send_json({
+                "profile": profile,
+                "sites": sites,
+                "matched": [b["name"] for b in matched],
+                "page_kind": kind or "other",
+            })
             return
 
         if path == "/api/exposure-csv":
@@ -302,13 +506,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             if not report.exists():
                 self._send_json({"error": "No exposure_report.csv yet. Run an Auto-Scan first."}, 404)
                 return
-            data = report.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/csv; charset=utf-8")
-            self.send_header("Content-Disposition", 'attachment; filename="exposure_report.csv"')
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            self._send_download(report.read_bytes(), "exposure_report.csv")
             return
 
         if path == "/api/export":
@@ -316,12 +514,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 data = TRACKER_FILE.read_bytes()
             else:
                 data = (",".join(TRACKER_FIELDS) + "\n").encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/csv; charset=utf-8")
-            self.send_header("Content-Disposition", 'attachment; filename="tracker.csv"')
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            self._send_download(data, "tracker.csv")
             return
 
         # Serve static frontend files
@@ -335,6 +528,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        if not self._guard(path, {}):
+            return
 
         try:
             body = self._read_json()
@@ -521,6 +716,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 "extra_fields": extra,
                 "notes": str(body.get("notes") or "").strip(),
             }
+            for key in ("search_url", "search_template", "optout_url"):
+                if not valid_url(broker_obj[key].replace("{", "").replace("}", "")):
+                    self._send_json({"error": f"{key} must be an http(s):// link."}, 400)
+                    return
 
             with DATA_LOCK:
                 brokers = load_brokers()
@@ -528,6 +727,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 replaced = False
                 for i, b in enumerate(brokers):
                     if b["id"] == match_id:
+                        # The edit form doesn't show this setting; keep it.
+                        broker_obj["autofill"] = bool(body.get("autofill", b.get("autofill", True)))
                         brokers[i] = broker_obj
                         replaced = True
                         break
@@ -545,6 +746,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        if not self._guard(path, {}):
+            return
 
         if path.startswith("/api/brokers/"):
             bid = urllib.parse.unquote(path[len("/api/brokers/"):]).strip()

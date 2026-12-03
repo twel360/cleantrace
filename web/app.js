@@ -61,10 +61,17 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), opts.undo ? 6000 : 2400);
   }
 
+  // Per-run secret the local server puts in the page; required on API calls.
+  const API_TOKEN = (document.querySelector('meta[name="cleantrace-token"]') || {}).content || "";
+
   async function api(path, opts = {}) {
     const res = await fetch(path, {
-      headers: { "Content-Type": "application/json" },
       ...opts,
+      headers: {
+        "Content-Type": "application/json",
+        "X-CleanTrace-Token": API_TOKEN,
+        ...(opts.headers || {}),
+      },
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Request failed");
@@ -1340,6 +1347,11 @@
         showToast("Drag this button to your browser's Bookmarks Bar!");
       });
     }
+  }
+
+  // Plain download links can't send headers, so they carry the token instead.
+  for (const a of document.querySelectorAll('a[href^="/api/"]')) {
+    a.href = `${a.getAttribute("href")}?token=${encodeURIComponent(API_TOKEN)}`;
   }
 
   wireEvents();

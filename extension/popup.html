@@ -34,12 +34,17 @@
     .primary:disabled { opacity: 0.5; cursor: not-allowed; }
     .secondary { background: #192338; color: #eef2f9; border: 1px solid #253350; }
     .secondary:hover { background: #22304c; }
+    .hint { font-size: 11px; color: #93a3be; margin: -4px 0 10px; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
   <h3>🛡️ CleanTrace Auto-Fill</h3>
   <div id="status" class="status">Connecting to local dashboard...</div>
+  <div id="page" class="hint"></div>
   <button id="fillBtn" class="primary" disabled>⚡ Fill This Page Now</button>
+  <div id="sites" class="hint"></div>
+  <button id="enableBtn" class="secondary hidden">Enable auto-fill on broker sites</button>
   <a id="dashLink" class="secondary" href="http://127.0.0.1:8765" target="_blank">Open Dashboard ↗</a>
   <script src="popup.js"></script>
 </body>

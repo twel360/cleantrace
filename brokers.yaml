@@ -17,6 +17,9 @@
 #   phone_call       true if they verify by an automated phone call
 #   extra_fields     sensitive fields shown/filled only for this site:
 #                    phone, address, birth_date, middle_name, age
+#   autofill         false to stop the browser extension from auto-filling on
+#                    this site (default true). Use it for sites you also visit
+#                    for other reasons, like a Google account page.
 #   notes            step-by-step tips and quirks
 
 brokers:
@@ -47,6 +50,7 @@ brokers:
     name: Google "Results about you"
     priority: 1
     optout_url: https://myactivity.google.com/results-about-you
+    autofill: false
     notes: >
       High impact. Sign in to Google to monitor and request removal of search
       results showing your phone, home address, or email. Google keeps watching

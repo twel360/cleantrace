@@ -43,8 +43,11 @@ Your browser will open automatically to `http://127.0.0.1:8765`. Create your pro
 1. Open `chrome://extensions` (or `edge://extensions`).
 2. Enable **Developer mode** (top right).
 3. Click **Load unpacked** and select the `extension/` folder in this repo.
+4. With the dashboard running, click the extension's icon and then **Enable auto-fill on broker sites**. Chrome asks you to allow the extension on the broker sites in your list, and nowhere else.
 
-Now whenever you open a data broker's opt-out form while CleanTrace is running, your basic details auto-fill immediately!
+Now whenever you open a data broker's opt-out form while CleanTrace is running, your basic details auto-fill immediately. On any other page, click the extension's icon and then **Fill This Page Now** to fill your name, email, city, state and ZIP.
+
+If you add brokers later, open the popup again and click **Enable auto-fill on broker sites** to approve the new sites. If you're updating from an older version, click **Reload** on the extension in `chrome://extensions`.
 
 ---
 
@@ -63,8 +66,16 @@ Now whenever you open a data broker's opt-out form while CleanTrace is running, 
 ## Privacy & Security
 
 - **100% local:** The server binds strictly to `127.0.0.1` and never sends your data anywhere.
+- **Other websites can't reach it:** Websites open in your browser can't read or change your CleanTrace data through the local server. It only answers its own dashboard page, which carries a random key that changes each time the server starts, and your CleanTrace browser extension.
+- **The extension only runs where you allow it:** It has no access to websites until you approve your broker sites from its popup. It only auto-fills on those exact sites, and you can turn auto-fill off for a single broker with `autofill: false` in `brokers.yaml`.
 - **No personal data in git:** `people.yaml` and `tracker.csv` are git-ignored by default.
-- **Minimal sharing:** Sensitive fields (phone, street address, birth date) are hidden by default and only surfaced for sites that specifically require them.
+- **Minimal sharing:** Sensitive fields (phone, street address, birth date, middle name) are hidden by default and only surfaced for sites that specifically require them, in the dashboard and the extension alike.
+
+## Running the tests
+
+```bash
+python -m unittest discover tests
+```
 
 ## Contributing
 
